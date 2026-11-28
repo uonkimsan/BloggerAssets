@@ -17,6 +17,142 @@ const vib = (ms = 12) => { if (state.opt.vibrate && navigator.vibrate) navigator
 // ស្ថានភាពបើក/បិទ និងខ្ទាស់ (Pin) ផ្ទាំង Properties ខាងស្តាំ
 let propOpen = false;
 let propPinned = false;
+let iecListOpen = true;
+let tmListOpen = true;
+let setListOpen = false;
+let tagSearchQuery = '';
+
+// បញ្ជីស្តង់ដារ IEC 81346 Prefixes ទាំង ១៣ ក្រុម (រួមទាំងក្រុម Other: E, N, Z, XX)
+const IEC_81346_GROUPS = [
+  { title: 'CONTACTORS AND RELAYS', items: [
+    ['KM', 'មេកុងតាក់ទ័រ (Main Contactor)'], ['KA', 'រ៉េឡេជំនួយ (Auxiliary Relay)'],
+    ['KT', 'រ៉េឡេកំណត់ពេល (Timer Relay)'], ['K', 'រ៉េឡេ / កុងតាក់ទ័រទូទៅ']
+  ]},
+  { title: 'PROTECTION', items: [
+    ['Q', 'ឧបករណ៍ផ្តាច់សៀគ្វី (Switching Device)'], ['QF', 'ប្រេកគ័រ (Circuit Breaker)'],
+    ['QM', 'ប្រេកគ័រម៉ូទ័រ (Motor Breaker / MPCB)'], ['QS', 'កុងតាក់ផ្តាច់ចរន្ត (Isolator / Disconnector)'],
+    ['F', 'ហ្វុយស៊ីប / រ៉េឡេកម្ដៅ (Fuse / Overload)'], ['FA', 'ឧបករណ៍ការពាររន្ទះ / លើសតង់ស្យុង']
+  ]},
+  { title: 'COMMAND AND SIGNALING', items: [
+    ['S', 'កុងតាក់បញ្ជាទូទៅ (Switch)'], ['SA', 'កុងតាក់ជ្រើសរើស (Selector Switch)'],
+    ['SB', 'ប៊ូតុងចុច (Push Button)'], ['SQ', 'កុងតាក់កង់រមៀល (Limit Switch)'],
+    ['SP', 'កុងតាក់សម្ពាធ (Pressure Switch)'], ['ST', 'កុងតាក់សីតុណ្ហភាព (Thermostat)'],
+    ['SF', 'កុងតាក់លំហូរ (Flow Switch)'], ['SL', 'កុងតាក់កម្រិតទឹក (Level Switch)'],
+    ['H', 'ចង្កៀងសញ្ញា (Pilot Light)'], ['HA', 'សំឡេងរោទិ៍ (Buzzer / Siren / Alarm)']
+  ]},
+  { title: 'MACHINES AND ACTUATORS', items: [
+    ['M', 'ម៉ូទ័រអគ្គិសនី (Electric Motor)'], ['YV', 'វ៉ាល់សូលេណូអ៊ីត (Solenoid Valve)'],
+    ['Y', 'មេដែកអគ្គិសនី / ហ្វ្រាំង (Electromagnet / Brake)']
+  ]},
+  { title: 'TRANSFORMERS AND POWER SUPPLY', items: [
+    ['T', 'ត្រង់ស្វូម៉ាទ័រ (Transformer)'], ['TC', 'ត្រង់ស្វូបញ្ជា (Control Transformer)'],
+    ['TV', 'ត្រង់ស្វូវាស់តង់ស្យុង (Voltage Transformer)'], ['G', 'ម៉ាស៊ីនភ្លើង / ប្រភពថាមពល (Generator)'],
+    ['GB', 'អាគុយ (Battery)']
+  ]},
+  { title: 'VARIABLE FREQUENCY DRIVES AND CONVERTERS', items: [
+    ['U', 'អាំងវែកទ័រ / ឧបករណ៍បំប្លែង (VFD / Inverter)'], ['UG', 'ឧបករណ៍បំប្លែងភ្លើង DC (Rectifier / PSU)']
+  ]},
+  { title: 'INSTRUMENTATION AND SENSORS', items: [
+    ['B', 'សេនស័រទូទៅ (Transducer / Sensor)'], ['BG', 'សេនស័រទីតាំង / Proximity'],
+    ['BM', 'សេនស័រសំណើម'], ['BR', 'សេនស័រល្បឿន / Encoder'],
+    ['BP', 'សេនស័រសម្ពាធ'], ['BF', 'សេនស័រលំហូរ'], ['BL', 'សេនស័រកម្រិត']
+  ]},
+  { title: 'MEASUREMENT', items: [
+    ['P', 'ឧបករណ៍វាស់ស្ទង់ទូទៅ (Meter)'], ['PA', 'អំពែម៉ែត្រ (Ammeter)'],
+    ['PV', 'វ៉ុលម៉ែត្រ (Voltmeter)'], ['PW', 'វ៉ាត់ម៉ែត្រ (Wattmeter)'], ['PF', 'កុងទ័រថាមពល (kWh Meter)']
+  ]},
+  { title: 'CONNECTION AND WIRING', items: [
+    ['X', 'បណ្តុំជើងតខ្សែ (Terminal Block)'], ['XS', 'ព្រីភ្លើង (Socket Outlet)'],
+    ['XP', 'ឌុយភ្លើង (Plug)'], ['W', 'ខ្សែភ្លើង / កាប (Cable / Busbar)']
+  ]},
+  { title: 'AUTOMATION', items: [
+    ['A', 'ឧបករណ៍ស្វ័យប្រវត្តិកម្ម / PLC'], ['AT', 'ម៉ូឌុលបញ្ជា (Control Module)']
+  ]},
+  { title: 'PASSIVE COMPONENTS', items: [
+    ['R', 'រេស៊ីស្តង់ (Resistor)'], ['L', 'អាំងឌុចតង់ (Inductor)'], ['C', 'កុងដង់សាទ័រ (Capacitor)']
+  ]},
+  { title: 'ELECTRONICS', items: [
+    ['V', 'ឌីយ៉ូត / សឺមីកុងឌុចទ័រ (Diode / Semiconductor)'], ['VD', 'ឌីយ៉ូត Zener / LED'],
+    ['VT', 'ត្រង់ស៊ីស្ទ័រ / Thyristor']
+  ]},
+  { title: 'OTHER', items: [
+    ['E', 'ឧបករណ៍កម្ដៅ / ភ្លើងបំភ្លឺ (Heating / Lighting)'], ['N', 'ខ្សែ Neutral / ឧបករណ៍ជំនួយ'],
+    ['Z', 'តម្រង / ឧបករណ៍ទប់រលក (Filter / Limiter)'], ['XX', 'ឧបករណ៍ទូទៅ / ផ្សេងៗ (General)']
+  ]}
+];
+
+// ស្វែងរកឧបករណ៍ និងជើងភ្ជាប់ដែលតភ្ជាប់ជាមួយជើងទី idx របស់ឧបករណ៍ targetEl (BFS តាមខ្សែភ្លើង)
+function traceTerminalConnections(targetEl, idx) {
+  const pts = tp(targetEl);
+  const startPt = pts[idx];
+  if (!startPt) return { connected: false, targets: [] };
+
+  const startKey = startPt[0] + ',' + startPt[1];
+  const adj = new Map();
+  const addEdge = (a, b) => {
+    if (!adj.has(a)) adj.set(a, []);
+    if (!adj.has(b)) adj.set(b, []);
+    adj.get(a).push(b);
+    adj.get(b).push(a);
+  };
+  state.wires.forEach(([x1, y1, x2, y2]) => addEdge(x1 + ',' + y1, x2 + ',' + y2));
+
+  if (!adj.has(startKey)) return { connected: false, targets: [] };
+
+  const visited = new Set([startKey]);
+  const queue = [startKey];
+  while (queue.length) {
+    const cur = queue.shift();
+    (adj.get(cur) || []).forEach(nxt => {
+      if (!visited.has(nxt)) {
+        visited.add(nxt);
+        queue.push(nxt);
+      }
+    });
+  }
+
+  const targets = [];
+  state.els.forEach(other => {
+    tp(other).forEach((p, oIdx) => {
+      if (other.id === targetEl.id && oIdx === idx) return;
+      const k = p[0] + ',' + p[1];
+      if (!visited.has(k)) return;
+      const od = D[other.type] || {};
+      const oTag = other.tag ? other.tag.replace(/^-+/, '') : '';
+      const oPin = pinOf(other, oIdx);
+      if (od.k === 'S') {
+        targets.push(oPin || od.n || oTag || 'Source');
+      } else if (oTag) {
+        targets.push(oPin ? `${oTag}.${oPin}` : oTag);
+      } else {
+        targets.push(oPin ? `${od.nm || other.type}:${oPin}` : (od.nm || other.type));
+      }
+    });
+  });
+
+  const uniqueTargets = [...new Set(targets)];
+  return {
+    connected: visited.size > 1,
+    targets: uniqueTargets
+  };
+}
+
+// បំបែក Tag បច្ចុប្បន្នទៅជា Prefix និងលេខរៀង (ឧ. "KM1" -> { prefix: "KM", num: "1" })
+function splitIecTag(tag) {
+  const clean = String(tag || '').trim().replace(/^-+/, '');
+  const m = clean.match(/^([A-Za-z]+)([0-9]*.*)$/);
+  if (!m) return { prefix: clean, num: '' };
+  return { prefix: m[1].toUpperCase(), num: m[2] || '' };
+}
+
+// រកលេខរៀងបន្ទាប់ដោយស្វ័យប្រវត្តិសម្រាប់ Prefix មួយ (ឧ. បើមាន KM1 ហើយ -> ផ្តល់លេខ 2)
+function nextIecNum(prefix, selfId) {
+  let n = 1;
+  while (state.els.some(el => el.id !== selfId && String(el.tag || '').replace(/^-+/, '').toUpperCase() === prefix + n)) {
+    n++;
+  }
+  return String(n);
+}
 
 const ser = () => JSON.stringify({
   app: 'Simurelay-MCC',
@@ -205,17 +341,20 @@ function sheet() {
   // ករណីមិនទាន់បានជ្រើសរើសឧបករណ៍ ឬខ្សែភ្លើង
   if (!e && state.selW < 0) {
     body.innerHTML =
-      `<div class="prop-card" style="text-align:center;padding:24px 12px;color:var(--muted)">
+      renderTagSearchBox() +
+      `<div class="prop-card" style="text-align:center;padding:22px 12px;color:var(--muted)">
         <div style="font-size:24px;margin-bottom:6px">👆</div>
         <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:4px">មិនទាន់បានជ្រើសរើសឧបករណ៍</div>
-        <div style="font-size:12px">សូមចុចលើឧបករណ៍ណាមួយនៅលើផ្ទាំងគូរ ដើម្បីកែប្រែស្លាក លេខជើង និងលក្ខណៈសម្បត្តិ។</div>
+        <div style="font-size:12px">សូមចុចលើឧបករណ៍ណាមួយនៅលើផ្ទាំងគូរ ឬស្វែងរកតាមឈ្មោះ Tag ខាងលើ។</div>
       </div>`;
+    bindTagSearchBox();
     return;
   }
 
   // ករណីជ្រើសរើសខ្សែភ្លើង
   if (!e) {
     body.innerHTML =
+      renderTagSearchBox() +
       `<div class="prop-card">
         <div class="prop-sec-lbl">ខ្សែភ្លើង (Wire Segment #${state.selW + 1})</div>
         <div style="font-size:12px;color:var(--muted)">គ្រប់គ្រងស្រទាប់ និងការលុបខ្សែភ្លើងដែលបានជ្រើសរើស។</div>
@@ -224,6 +363,7 @@ function sheet() {
           <button class="b del" data-a="delw" style="grid-column:span 2">🗑 លុបខ្សែភ្លើង</button>
         </div>
       </div>`;
+    bindTagSearchBox();
     return;
   }
 
@@ -287,26 +427,111 @@ function sheet() {
   }
 
   // ករណីជ្រើសរើសឧបករណ៍អគ្គិសនីទូទៅ
+  const termPts = d.t || [];
+  const connStates = termPts.map((_, idx) => traceTerminalConnections(e, idx));
+  const connectedCount = connStates.filter(x => x.connected).length;
+  const totalCount = termPts.length;
+  const catLabel = (CAT[d.k]?.[0] || d.k || '').split('(')[0].trim();
+
   let html =
+    renderTagSearchBox() +
     `<div class="prop-card">
-      <div style="font-weight:700;font-size:14px;color:var(--accent)">${esc(d.nm)} ${e.locked ? '🔒' : ''}</div>
-      <div style="font-size:11px;color:var(--muted)">ប្រភេទ៖ ${esc(e.type)} • ជើងភ្ជាប់៖ ${(d.t || []).length}</div>
+      <div style="font-weight:700;font-size:14px;color:var(--accent)">${esc(e.tag ? (e.tag.startsWith('-') ? e.tag : '-' + e.tag) + ' ' : '')}${esc(d.nm)} ${e.locked ? '🔒' : ''}</div>
+      <div style="font-size:11px;color:var(--muted)">${esc(catLabel)} • ${totalCount} terminals</div>
     </div>`;
 
   if (d.pre !== undefined || d.tm) {
-    html += `<div class="prop-card"><div class="prop-sec-lbl">ស្លាកសម្គាល់ & ការកំណត់</div><div class="prop-grid2">`;
+    const parsedTag = splitIecTag(e.tag);
+    html += `<div class="prop-card"><div class="prop-sec-lbl">ស្លាកសម្គាល់ IEC 81346 & ការកំណត់</div>`;
     if (d.pre !== undefined) {
-      html += `<div class="prop-field"><span>ស្លាក (Tag)</span><input id="tg" value="${esc(e.tag)}" maxlength="8"></div>`;
+      html +=
+        `<div class="iec-tag-row">
+          <div class="prop-field"><span>Prefix</span><input id="tg-pre" value="${esc(parsedTag.prefix)}" maxlength="5" placeholder="KM"></div>
+          <div class="prop-field"><span>#</span><input id="tg-num" value="${esc(parsedTag.num)}" maxlength="4" placeholder="1"></div>
+          <button type="button" class="b pri" id="tg-apply" style="height:31px">Apply</button>
+        </div>`;
     }
     if (d.tm) {
-      html += `<div class="prop-field"><span>ម៉ោង (វិនាទី)</span><input id="sc" type="number" min="0" step="0.5" value="${e.sec}"></div>`;
+      html += `<div class="prop-field" style="margin-top:4px"><span>ម៉ោងកំណត់ (វិនាទី)</span><input id="sc" type="number" min="0" step="0.5" value="${e.sec}"></div>`;
     }
-    html += `</div></div>`;
+    html += `</div>`;
+
+    // ផ្នែក Settings (Rating & Curve) សម្រាប់ឧបករណ៍ការពារ (Protection: MCB, MPCB, Fuse, Overload)
+    if (d.k === 'P') {
+      const curRating = e.rating || '16 A';
+      const curCurve = e.curve || 'Curve C';
+      const ratings = ['2 A', '4 A', '6 A', '10 A', '16 A', '20 A', '25 A', '32 A', '40 A', '50 A', '63 A', '80 A', '100 A'];
+      const curves = ['Curve B', 'Curve C', 'Curve D', 'Class 10A', 'gG / aM'];
+      html +=
+        `<div class="prop-card">
+          <button type="button" class="iec-acc-hdr" id="set-acc-btn">
+            <span>⚙ ការកំណត់ (Settings: ${esc(curRating)} · ${esc(curCurve)})</span>
+            <span>${setListOpen ? '▲' : '▼'}</span>
+          </button>
+          <div id="set-body" ${setListOpen ? '' : 'hidden'} style="display:${setListOpen ? 'flex' : 'none'};flex-direction:column;gap:8px;margin-top:6px">
+            <div class="prop-grid2">
+              <div class="prop-field"><span>ចរន្តអតិបរមា (Rating)</span><select id="el-rating">${ratings.map(r => `<option value="${r}" ${curRating === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+              <div class="prop-field"><span>ខ្សែកោង (Curve)</span><select id="el-curve">${curves.map(c => `<option value="${c}" ${curCurve === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    if (d.pre !== undefined) {
+      const grpHtml = IEC_81346_GROUPS.map(g =>
+        `<div>
+          <div class="iec-grp-title">${g.title}</div>
+          <div class="iec-chips">
+            ${g.items.map(([code, desc]) =>
+              `<button type="button" class="iec-chip ${parsedTag.prefix === code ? 'act' : ''}" data-iec-pre="${code}" title="${esc(desc)}">${code}</button>`
+            ).join('')}
+          </div>
+        </div>`
+      ).join('');
+
+      html +=
+        `<div class="prop-card">
+          <button type="button" class="iec-acc-hdr" id="iec-acc-btn">
+            <span>🏷 IEC 81346 Prefixes</span>
+            <span>${iecListOpen ? '▲' : '▼'}</span>
+          </button>
+          <div class="iec-groups" id="iec-groups" ${iecListOpen ? '' : 'hidden'}>${grpHtml}</div>
+        </div>`;
+    }
   }
 
-  const pinsHtml = pinUI(e, d);
-  if (pinsHtml) {
-    html += `<div class="prop-card"><div class="prop-sec-lbl">លេខជើងភ្ជាប់ (Terminals)</div>${pinsHtml}</div>`;
+  // បញ្ជីជើង Terminal ទាំងអស់៖ បង្ហាញពណ៌បៃតង (តភ្ជាប់ហើយ) ឬពណ៌ក្រហម (មិនទាន់តភ្ជាប់) + កន្លែងកែលេខជើង
+  if (totalCount > 0) {
+    const roleLabel = d.k === 'P' || d.k === 'T' || d.k === 'M' ? 'Power' : (d.k === 'S' ? 'Source' : 'Control');
+    const allOk = connectedCount === totalCount;
+    const statusRows = termPts.map((_, idx) => {
+      const st = connStates[idx];
+      const pName = pinOf(e, idx) || String(idx + 1);
+      const destText = st.connected
+        ? (st.targets.length ? st.targets.join(', ') : 'Connected')
+        : 'មិនទាន់តភ្ជាប់';
+      return `<div class="tm-row ${st.connected ? 'ok' : 'no'}">
+        <div class="tm-row-left">
+          <span>${st.connected ? '🔗' : '⚠️'}</span>
+          <span>${esc(pName)}</span>
+          <small>(${roleLabel})</small>
+        </div>
+        <div class="tm-row-right">${esc(destText)}</div>
+      </div>`;
+    }).join('');
+
+    const pinsEditHtml = pinUI(e, d);
+    html +=
+      `<div class="prop-card">
+        <button type="button" class="iec-acc-hdr" id="tm-acc-btn">
+          <span>🔌 Terminals</span>
+          <span class="tm-badge ${allOk ? 'all' : 'miss'}">${connectedCount} of ${totalCount} connected ${tmListOpen ? '▲' : '▼'}</span>
+        </button>
+        <div id="tm-body" ${tmListOpen ? '' : 'hidden'} style="display:${tmListOpen ? 'flex' : 'none'};flex-direction:column;gap:8px;margin-top:6px">
+          <div class="tm-status-list">${statusRows}</div>
+          ${pinsEditHtml ? `<div style="border-top:1px solid var(--grid);padding-top:8px">${pinsEditHtml}</div>` : ''}
+        </div>
+      </div>`;
   }
 
   html +=
@@ -322,10 +547,149 @@ function sheet() {
     </div>`;
 
   body.innerHTML = html;
+  bindTagSearchBox();
 
-  const tg = Q('#tg'); if (tg) { tg.onfocus = push; tg.oninput = () => { e.tag = tg.value.slice(0, 8); draw(); }; }
+  // ភ្ជាប់ Event កែប្រែ Prefix, លេខរៀង (#), ប៊ូតុង Apply និង IEC Prefix Chips
+  const tgPre = Q('#tg-pre');
+  const tgNum = Q('#tg-num');
+  const tgApply = Q('#tg-apply');
+  const applyTagInputs = () => {
+    if (!tgPre) return;
+    const pre = tgPre.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    let num = tgNum ? tgNum.value.trim() : '';
+    if (pre && !num) {
+      num = nextIecNum(pre, e.id);
+      if (tgNum) tgNum.value = num;
+    }
+    push();
+    e.tag = (pre + num).slice(0, 8);
+    vib(8);
+    sheet();
+    draw();
+  };
+  if (tgApply) tgApply.onclick = applyTagInputs;
+  if (tgPre) {
+    tgPre.onkeydown = ev => { if (ev.key === 'Enter') applyTagInputs(); };
+  }
+  if (tgNum) {
+    tgNum.onkeydown = ev => { if (ev.key === 'Enter') applyTagInputs(); };
+  }
+  document.querySelectorAll('[data-iec-pre]').forEach(chip => {
+    chip.onclick = () => {
+      const code = chip.dataset.iecPre;
+      const curNum = (tgNum && tgNum.value.trim()) ? tgNum.value.trim() : nextIecNum(code, e.id);
+      push();
+      e.tag = (code + curNum).slice(0, 8);
+      vib(8);
+      sheet();
+      draw();
+    };
+  });
+
+  const accBtn = Q('#iec-acc-btn');
+  if (accBtn) {
+    accBtn.onclick = () => {
+      iecListOpen = !iecListOpen;
+      sheet();
+    };
+  }
+
+  const tmAccBtn = Q('#tm-acc-btn');
+  if (tmAccBtn) {
+    tmAccBtn.onclick = () => {
+      tmListOpen = !tmListOpen;
+      sheet();
+    };
+  }
+
+  const setAccBtn = Q('#set-acc-btn');
+  if (setAccBtn) {
+    setAccBtn.onclick = () => {
+      setListOpen = !setListOpen;
+      sheet();
+    };
+  }
+
+  const elRating = Q('#el-rating');
+  if (elRating) {
+    elRating.onchange = () => {
+      push();
+      e.rating = elRating.value;
+      sheet();
+    };
+  }
+
+  const elCurve = Q('#el-curve');
+  if (elCurve) {
+    elCurve.onchange = () => {
+      push();
+      e.curve = elCurve.value;
+      sheet();
+    };
+  }
+
   const sc = Q('#sc'); if (sc) { sc.onfocus = push; sc.oninput = () => { e.sec = Math.max(0, +sc.value || 0); draw(); }; }
   bindPins(e, d);
+}
+
+// ប្រអប់ស្វែងរក Tag នៅផ្នែកខាងលើនៃផ្ទាំង Properties (ដូច Eduvolt: Search tag e.g. KM1, X1:2)
+function renderTagSearchBox() {
+  const q = tagSearchQuery.trim().toLowerCase();
+  let resHtml = '';
+  if (q) {
+    const matches = state.els.filter(item => {
+      const tg = String(item.tag || '').toLowerCase();
+      const nm = String(D[item.type]?.nm || '').toLowerCase();
+      const pins = (D[item.type]?.t || []).map((_, i) => pinOf(item, i).toLowerCase()).join(' ');
+      return tg.includes(q) || nm.includes(q) || `${tg}:${pins}`.includes(q) || `${tg}.${pins}`.includes(q);
+    }).slice(0, 8);
+
+    resHtml = `<div class="prop-search-res">` + (matches.length
+      ? matches.map(m => {
+          const disp = m.tag ? (m.tag.startsWith('-') ? m.tag : '-' + m.tag) : D[m.type]?.nm;
+          return `<button type="button" class="prop-search-item" data-jump-id="${m.id}"><b>${esc(disp)}</b><small style="color:var(--muted)">${esc(D[m.type]?.nm || '')}</small></button>`;
+        }).join('')
+      : `<div style="font-size:11px;color:var(--muted);padding:4px">រកមិនឃើញ "${esc(tagSearchQuery)}"</div>`) + `</div>`;
+  }
+  return `<div class="prop-card">
+    <div class="prop-search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input id="prop-tag-search" value="${esc(tagSearchQuery)}" placeholder="ស្វែងរក Tag (ឧ. KM1, Q1, F1)...">
+    </div>
+    ${resHtml}
+  </div>`;
+}
+
+function bindTagSearchBox() {
+  const inp = Q('#prop-tag-search');
+  if (inp) {
+    inp.oninput = () => {
+      const pos = inp.selectionStart;
+      tagSearchQuery = inp.value;
+      sheet();
+      const nextInp = Q('#prop-tag-search');
+      if (nextInp) {
+        nextInp.focus();
+        nextInp.setSelectionRange(pos, pos);
+      }
+    };
+  }
+  document.querySelectorAll('[data-jump-id]').forEach(btn => {
+    btn.onclick = () => {
+      const id = Number(btn.dataset.jumpId);
+      const target = state.els.find(x => x.id === id);
+      if (!target) return;
+      state.sel = id;
+      state.selW = -1;
+      const svg = Q('#cv');
+      const r = svg.getBoundingClientRect();
+      state.v.x = target.x * G - (r.width || 800) / state.v.k / 2;
+      state.v.y = target.y * G - (r.height || 600) / state.v.k / 2;
+      vib(8);
+      sheet();
+      draw();
+    };
+  });
 }
 
 function pinUI(e, d) {
@@ -339,6 +703,7 @@ function pinUI(e, d) {
     `</div>`;
   return pick + grid;
 }
+
 function bindPins(e, d) {
   document.querySelectorAll('#sh .pin, #sheet .pin').forEach(inp => {
     inp.onfocus = push;
@@ -365,6 +730,8 @@ function load(d) {
     x: Number(e.x) || 0, y: Number(e.y) || 0, r: ((+e.r | 0) % 4 + 4) % 4,
     tag: String(e.tag ?? '').slice(0, 8), sec: +e.sec || 0,
     locked: !!e.locked,
+    ...(e.rating ? { rating: String(e.rating).slice(0, 12) } : {}),
+    ...(e.curve ? { curve: String(e.curve).slice(0, 16) } : {}),
     ...(e.text !== undefined ? { text: String(e.text).slice(0, 80) } : {}),
     ...(e.fontFamily ? { fontFamily: String(e.fontFamily).slice(0, 60) } : {}),
     ...(e.fontColor ? { fontColor: String(e.fontColor).slice(0, 20) } : {}),
