@@ -131,10 +131,16 @@ export function draw() {
       if (!state.sim) h += `<circle class="tm" cx="${a * G}" cy="${b * G}" r="2.5"/>`;
       const pn = pinOf(e, idx);
       if (state.opt.pins && pn) {
-        if (e.type === 'ic_generator3ph' && pn === 'C1') {
-          h += `<text x="${a * G - 18}" y="${b * G - 3}" class="tm-pin">${esc(pn)}</text>`;
+        const isPowerPart = d.k === 'P' || d.k === 'T' || d.k === 'M';
+        if (isPowerPart) {
+          // សៀគ្វីអានុភាព & ឧបករណ៍ការពារ (ហ្វុយស៊ីប ឌីសង់ទ័រ កុងតាក់ទ័រ ម៉ូទ័រ)៖ លេខជើងនៅខាងឆ្វេងបន្ទាត់
+          const cy = e.y * G;
+          const dy = b * G < cy - 2 ? 9 : (b * G > cy + 2 ? -5 : -3);
+          h += `<text x="${a * G - 5}" y="${b * G + dy}" text-anchor="end" class="tm-pin">${esc(pn)}</text>`;
         } else {
-          h += `<text x="${a * G + 5}" y="${b * G - 3}" class="tm-pin">${esc(pn)}</text>`;
+          // សៀគ្វីបញ្ជា (កុងតាក់ ប៊ូតុង ជំនួយ បូប៊ីន អំពូល...)៖ រក្សាទុកនៅខាងស្តាំដូចដើម
+          const pxPos = (e.type === 'ic_generator3ph' && pn === 'C1') ? (a * G - 18) : (a * G + 5);
+          h += `<text x="${pxPos}" y="${b * G - 3}" class="tm-pin">${esc(pn)}</text>`;
         }
       }
     });
