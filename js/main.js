@@ -213,7 +213,7 @@ function warnDuplicateTag(targetEl, rawNewTag, dupEl, prevTag = '') {
 }
 
 const ser = () => JSON.stringify({
-  app: 'Simurelay-MCC',
+  app: 'SimuMCC',
   version: 1,
   name: state.proj,
   els: state.els,
@@ -1140,7 +1140,7 @@ const A = {
         <button class="b pri" data-ex="${k}">បើកសៀគ្វីនេះ</button>
       </div>
     `).join('');
-    modal('★ សៀគ្វីឧទាហរណ៍ (Simurelay)', html);
+    modal('★ សៀគ្វីឧទាហរណ៍ (SimuMCC)', html);
   },
   newp() { panel(); push(); state.els = []; state.wires = []; state.nid = 1; state.proj = 'គម្រោងថ្មី'; state.fileHandle = null; state.sel = null; state.selW = -1; sheet(); draw(); refreshShell(); },
   save() { state.savedAt = new Date(); LS.set('rly:' + state.proj, ser()); panel(); refreshShell(); flash('✓ បានរក្សាទុកក្នុង Browser'); },
@@ -1149,7 +1149,180 @@ const A = {
   ws() { panel(); const k = LS.keys(); modal('គម្រោងរក្សាទុកក្នុង Browser', k.length ? k.map(x => { const n = esc(x.slice(4)); return `<div class="row"><b>${n}</b><button class="b pri" data-o="${n}">បើក</button><button class="b del" data-x="${n}">លុប</button></div>`; }).join('') : 'គ្មានគម្រោងរក្សាទុកទេ'); },
   more() { modal('ផ្សេងៗ / ឯកសារ .mcc', `<div class="row"><button class="b pri" data-a="openfile">📂 បើក .mcc</button><button class="b pri" data-a="savefileas">💾 រក្សាទុកជា .mcc</button><button class="b" data-a="capture">📷 ថតរូប</button><button class="b" data-a="fullscr">⛶ ពេញអេក្រង់</button><button class="b" data-a="fit2">⊡ សមនឹងខ្លឹមសារ</button></div><div class="row"><button class="b del" data-a="newp">លុបសៀគ្វីទាំងអស់</button></div><textarea id="ta">${ser()}</textarea><div class="row"><button class="b pri" data-a="imp">នាំចូល JSON / MCC</button></div>`); },
   imp() { try { load(JSON.parse(Q('#ta').value)); A.mclose(); } catch (_) { flash('ទិន្នន័យ JSON មិនត្រឹមត្រូវ'); } },
-  about() { panel(); modal('អំពីកម្មវិធី', 'កម្មវិធីក្លែងធ្វើសៀគ្វីរ៉េឡេ និងកុងតាក់ទ័រ ជាភាសាខ្មែរ (Simurelay Web App)។<br><br><b>ផ្លូវកាត់កុំព្យូទ័រ៖</b> Ctrl+Z (ត្រឡប់), Ctrl+Y (ធ្វើវិញ), Ctrl+C (ចម្លង), Ctrl+V (បិទភ្ជាប់), R (បង្វិល), Del (លុប)។'); },
+  about() {
+    panel();
+    const isEn = state.opt.lang === 'en';
+    const rowSt = 'display:flex;align-items:center;gap:12px;padding:11px 10px;border-bottom:1px solid var(--grid);text-decoration:none;color:var(--ink);cursor:pointer;background:transparent;border-left:none;border-right:none;border-top:none;width:100%;text-align:left;font-family:inherit';
+    const icoSt = 'width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0';
+
+    const T = isEn ? {
+      title: 'About',
+      ver: 'Version 1.0.0',
+      desc: 'Build and simulate industrial electrical control panels and motor starter circuits according to IEC standards.',
+      platforms: '📱 Android  •  🍎 iOS  •  💻 Windows / Web',
+      emailLbl: 'Contact Us (Email)',
+      phoneLbl: 'Contact Us (Phone / Telegram)',
+      reportLbl: 'Report a Problem',
+      reportSub: 'Send a bug report or feature request',
+      privacyLbl: 'Privacy Policy',
+      termsLbl: 'Terms of Use',
+      simWarnTitle: 'It is only a simulation',
+      simWarnSub: 'This application is intended for educational, training, and circuit design purposes only.',
+      copy: '© 2026 SimuMCC • Developed by Kimsan',
+      back: '← Back',
+      privTitle: 'Privacy Policy',
+      privBody: `<p><b>1. Local Data Storage:</b><br>All circuit projects (.mcc) and settings are stored locally on your device (Offline Local Storage). Your circuit designs are never uploaded to external servers.</p>
+                 <p style="margin-top:8px"><b>2. Personal Information:</b><br>This application does not require account registration and does not collect personal user data.</p>
+                 <p style="margin-top:8px"><b>3. Contact:</b><br>If you have any questions regarding privacy, please contact <b>kimsan710.c506x@hotmail.com</b> or <b>+855 93 737 710</b>.</p>`,
+      termTitle: 'Terms of Use',
+      termBody: `<p><b>1. Purpose of Use:</b><br><b>SimuMCC</b> is designed as an educational and engineering tool for learning, teaching, and designing electrical control circuits.</p>
+                 <p style="margin-top:8px"><b>2. Safety Disclaimer:</b><br>Simulation results do not replace real-world electrical safety inspections on site. All physical panel installations must strictly follow national electrical codes and safety regulations.</p>`,
+      repTitle: 'Report a Problem',
+      repSub2: 'Please describe the issue you encountered or suggest a new feature:',
+      repPh: 'Write details here...',
+      repSend: '✉ Send via Email',
+      repDefMsg: 'Report a problem in SimuMCC'
+    } : {
+      title: 'អំពីកម្មវិធី',
+      ver: 'ជំនាន់ទី 1.0.0',
+      desc: 'កម្មវិធីគូរប្លង់ និងក្លែងធ្វើសៀគ្វីបញ្ជាម៉ូទ័រឧស្សាហកម្ម តាមស្តង់ដារអន្តរជាតិ IEC ជាភាសាខ្មែរ។',
+      platforms: '📱 Android  •  🍎 iOS  •  💻 Windows / Web',
+      emailLbl: 'ទំនាក់ទំនងតាមអ៊ីមែល',
+      phoneLbl: 'លេខទូរស័ព្ទទំនាក់ទំនង / Telegram',
+      reportLbl: 'រាយការណ៍បញ្ហា',
+      reportSub: 'ផ្ញើរបាយការណ៍កំហុស ឬសំណូមពរបន្ថែមមុខងារ',
+      privacyLbl: 'គោលការណ៍ឯកជនភាព',
+      termsLbl: 'លក្ខខណ្ឌប្រើប្រាស់',
+      simWarnTitle: 'សម្រាប់តែការក្លែងធ្វើសាកល្បងប៉ុណ្ណោះ',
+      simWarnSub: 'កម្មវិធីនេះប្រើប្រាស់សម្រាប់ជាជំនួយក្នុងការសិក្សា និងរចនាប្លង់សៀគ្វីអគ្គិសនីប៉ុណ្ណោះ។',
+      copy: '© 2026 SimuMCC • អភិវឌ្ឍដោយ គឹមសាន (Kimsan)',
+      back: '← ត្រឡប់ក្រោយ',
+      privTitle: 'គោលការណ៍ឯកជនភាព',
+      privBody: `<p><b>១. ការរក្សាទុកទិន្នន័យ (Local Storage)៖</b><br>រាល់គម្រោងសៀគ្វី (.mcc) និងការកំណត់ទាំងអស់ត្រូវបានរក្សាទុកនៅលើឧបករណ៍របស់អ្នកផ្ទាល់ (Offline) ដោយគ្មានការបញ្ជូនទិន្នន័យសៀគ្វីរបស់អ្នកទៅកាន់ Server ខាងក្រៅឡើយ។</p>
+                 <p style="margin-top:8px"><b>២. ព័ត៌មានផ្ទាល់ខ្លួន៖</b><br>កម្មវិធីមិនទាមទារការចុះឈ្មោះគណនី ឬប្រមូលទិន្នន័យផ្ទាល់ខ្លួនរបស់អ្នកប្រើប្រាស់ទេ។</p>
+                 <p style="margin-top:8px"><b>៣. ទំនាក់ទំនង៖</b><br>ប្រសិនបើមានសំណួរអំពីគោលការណ៍ឯកជនភាព សូមទាក់ទងមកកាន់ <b>kimsan710.c506x@hotmail.com</b> ឬ <b>+855 93 737 710</b>។</p>`,
+      termTitle: 'លក្ខខណ្ឌប្រើប្រាស់',
+      termBody: `<p><b>១. គោលបំណងប្រើប្រាស់៖</b><br>កម្មវិធី <b>SimuMCC</b> ត្រូវបានបង្កើតឡើងសម្រាប់ជាជំនួយក្នុងការសិក្សា ការបង្រៀន និងការគូរប្លង់សៀគ្វីបញ្ជាអគ្គិសនី។</p>
+                 <p style="margin-top:8px"><b>២. ការទទួលខុសត្រូវសុវត្ថិភាព៖</b><br>លទ្ធផលនៃការក្លែងធ្វើ (Simulation) មិនអាចជំនួសការត្រួតពិនិត្យសុវត្ថិភាពអគ្គិសនីជាក់ស្តែងនៅការដ្ឋានបានទេ។ រាល់ការតម្លើងទូភ្លើងពិតប្រាកដ ត្រូវអនុវត្តតាមបទដ្ឋានបច្ចេកទេស និងសុវត្ថិភាពអគ្គិសនីយ៉ាងតឹងរ៉ឹង។</p>`,
+      repTitle: 'រាយការណ៍បញ្ហា',
+      repSub2: 'សូមពិពណ៌នាអំពីបញ្ហាដែលអ្នកបានជួបប្រទះ ឬមុខងារដែលចង់ស្នើបន្ថែម៖',
+      repPh: 'សរសេរព័ត៌មានលម្អិតនៅទីនេះ...',
+      repSend: '✉ ផ្ញើទៅកាន់អ៊ីមែល',
+      repDefMsg: 'រាយការណ៍បញ្ហាក្នុងកម្មវិធី SimuMCC'
+    };
+
+    const showMainAbout = () => {
+      modal(
+        T.title,
+        `<div style="text-align:center;padding:6px 4px 14px;border-bottom:1px solid var(--grid)">
+          <div style="width:54px;height:54px;margin:0 auto 10px;border-radius:14px;background:linear-gradient(135deg,#0284c7,#0d9488);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(2,132,199,.35)">
+            <svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#fff;fill:none;stroke-width:2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          </div>
+          <div style="font-size:19px;font-weight:700;color:var(--ink)">SimuMCC</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px">${T.ver}</div>
+          <div style="font-size:13px;color:var(--ink);margin-top:8px;line-height:1.6">${T.desc}</div>
+          <div style="margin-top:8px;font-size:11px;color:var(--muted)">${T.platforms}</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column">
+          <a href="mailto:kimsan710.c506x@hotmail.com?subject=SimuMCC%20-%20Contact" style="${rowSt}">
+            <svg viewBox="0 0 24 24" style="${icoSt}"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:700">${T.emailLbl}</div>
+              <div style="font-size:12px;color:var(--accent);word-break:break-all">kimsan710.c506x@hotmail.com</div>
+            </div>
+          </a>
+
+          <a href="tel:+85593737710" style="${rowSt}">
+            <svg viewBox="0 0 24 24" style="${icoSt}"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:700">${T.phoneLbl}</div>
+              <div style="font-size:12px;color:var(--accent)">+855 93 737 710</div>
+            </div>
+          </a>
+
+          <button type="button" id="ab-report" style="${rowSt}">
+            <svg viewBox="0 0 24 24" style="${icoSt}"><path d="M8 2l1.88 1.88M14.12 3.88L16 2M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6z"/><path d="M12 20v-9M6.53 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>
+            <div style="flex:1">
+              <div style="font-size:13px;font-weight:700">${T.reportLbl}</div>
+              <div style="font-size:11px;color:var(--muted)">${T.reportSub}</div>
+            </div>
+            <span style="color:var(--muted);font-size:14px">›</span>
+          </button>
+
+          <button type="button" id="ab-privacy" style="${rowSt}">
+            <svg viewBox="0 0 24 24" style="${icoSt}"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>
+            <div style="flex:1;font-size:13px;font-weight:700">${T.privacyLbl}</div>
+            <span style="color:var(--muted);font-size:14px">›</span>
+          </button>
+
+          <button type="button" id="ab-terms" style="${rowSt}">
+            <svg viewBox="0 0 24 24" style="${icoSt}"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+            <div style="flex:1;font-size:13px;font-weight:700">${T.termsLbl}</div>
+            <span style="color:var(--muted);font-size:14px">›</span>
+          </button>
+
+          <div style="display:flex;align-items:center;gap:12px;padding:11px 10px;color:#f59e0b">
+            <svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:#f59e0b;fill:none;stroke-width:2;flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <div style="font-size:12px;line-height:1.45">
+              <b>${T.simWarnTitle}</b><br>
+              <span style="color:var(--muted)">${T.simWarnSub}</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="text-align:center;font-size:11px;color:var(--muted);margin-top:8px">
+          ${T.copy}
+        </div>`,
+        () => {
+          Q('#ab-privacy').onclick = () => {
+            modal(
+              T.privTitle,
+              `<div style="font-size:13px;line-height:1.65;color:var(--ink)">
+                ${T.privBody}
+                <div class="row" style="margin-top:12px"><button type="button" class="b pri" id="ab-back">${T.back}</button></div>
+              </div>`,
+              () => { Q('#ab-back').onclick = showMainAbout; }
+            );
+          };
+
+          Q('#ab-terms').onclick = () => {
+            modal(
+              T.termTitle,
+              `<div style="font-size:13px;line-height:1.65;color:var(--ink)">
+                ${T.termBody}
+                <div class="row" style="margin-top:12px"><button type="button" class="b pri" id="ab-back2">${T.back}</button></div>
+              </div>`,
+              () => { Q('#ab-back2').onclick = showMainAbout; }
+            );
+          };
+
+          Q('#ab-report').onclick = () => {
+            modal(
+              T.repTitle,
+              `<div style="font-size:13px;line-height:1.6">
+                <p style="margin-bottom:8px;color:var(--muted)">${T.repSub2}</p>
+                <textarea id="rep-txt" placeholder="${T.repPh}" style="min-height:95px"></textarea>
+                <div class="row" style="justify-content:space-between;margin-top:10px">
+                  <button type="button" class="b" id="ab-back3">${T.back}</button>
+                  <button type="button" class="b pri" id="rep-send">${T.repSend}</button>
+                </div>
+              </div>`,
+              () => {
+                Q('#ab-back3').onclick = showMainAbout;
+                Q('#rep-send').onclick = () => {
+                  const msg = encodeURIComponent(Q('#rep-txt').value.trim() || T.repDefMsg);
+                  window.location.href = `mailto:kimsan710.c506x@hotmail.com?subject=SimuMCC%20-%20Report%20a%20Problem&body=${msg}`;
+                };
+              }
+            );
+          };
+        }
+      );
+    };
+
+    showMainAbout();
+  },
   set() { panel(); modal('ការកំណត់', settingsUI(), bindSettings); }
 };
 
