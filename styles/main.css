@@ -448,6 +448,16 @@ font-weight: 600; cursor: pointer; border-bottom: 1px solid var(--bg);
 flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr);
 gap: 8px; padding: 10px 12px 24px; align-content: start;
 }
+@media (max-width: 899px) {
+#lib {
+width: min(215px, 60vw);
+}
+#grid {
+grid-template-columns: repeat(2, 1fr);
+gap: 6px;
+padding: 8px 8px 24px;
+}
+}
 .tile {
 border: 1px solid var(--grid); background: var(--bg); border-radius: 8px;
 padding: 6px 4px; cursor: pointer; display: flex; flex-direction: column;
