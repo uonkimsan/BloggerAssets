@@ -189,27 +189,40 @@ function guessPrefix(name, k) {
 export function applyIcons(D, G, COL) {
   const report = [];
 
-  // ១. កំណត់និមិត្តសញ្ញាប្រភពភ្លើង (L1, L2, L3, N, PE, +, −) ឱ្យក្បាលនៅខាងលើ (y = -34) ដូច src3ph
+  // ១. កំណត់និមិត្តសញ្ញាប្រភពភ្លើង (L1, L2, L3, N, PE, +, −) និងស្លាកជើងនៅខាងឆ្វេងបន្ទាត់
   const SRC_LABELS = { srcL1: 'L1', srcL2: 'L2', srcL3: 'L3', srcN: 'N', srcPE: 'PE', srcP: '+', srcM: '−' };
   Object.entries(SRC_LABELS).forEach(([type, lb]) => {
     const d = D[type];
     if (!d) return;
-    d.bb = [-7, -42, 7, 4];
+    d.bb = [-16, -42, 7, 4];
     d.d = (e) => {
       const c = brightSrcCol(d.n, COL[d.n]);
       return `<path d="M0 0V-28" style="stroke:${c};stroke-width:1.8"/>` +
              `<circle cx="0" cy="-34" r="6" style="stroke:${c};stroke-width:1.6;fill:${c}28"/>` +
-             uprightText(e, lb, 0, -34, lb.length > 1 ? 7.5 : 9.5, c);
+             uprightText(e, lb, 0, -34, lb.length > 1 ? 7.5 : 9.5, c) +
+             pinLeftText(e, lb, -6, -6);
     };
   });
 
   if (D.src3ph) {
-    D.src3ph.bb = [-7, -42, 47, 4];
+    D.src3ph.bb = [-16, -42, 47, 4];
     D.src3ph.d = (e) => ['L1', 'L2', 'L3'].map((ph, i) => {
       const x = i * 20, c = brightSrcCol(ph, COL[ph]);
       return `<path d="M${x} 0V-28" style="stroke:${c};stroke-width:1.8"/>` +
              `<circle cx="${x}" cy="-34" r="6" style="stroke:${c};stroke-width:1.6;fill:${c}28"/>` +
-             uprightText(e, ph, x, -34, 7.5, c);
+             uprightText(e, ph, x, -34, 7.5, c) +
+             pinLeftText(e, ph, x - 6, -6);
+    }).join('');
+  }
+
+  if (D.srcNL1L2L3) {
+    D.srcNL1L2L3.bb = [-16, -42, 67, 4];
+    D.srcNL1L2L3.d = (e) => ['N', 'L1', 'L2', 'L3'].map((ph, i) => {
+      const x = i * 20, c = brightSrcCol(ph, COL[ph]);
+      return `<path d="M${x} 0V-28" style="stroke:${c};stroke-width:1.8"/>` +
+             `<circle cx="${x}" cy="-34" r="6" style="stroke:${c};stroke-width:1.6;fill:${c}28"/>` +
+             uprightText(e, ph, x, -34, 7.5, c) +
+             pinLeftText(e, ph, x - 6, -6);
     }).join('');
   }
 
@@ -332,17 +345,19 @@ export function applyIcons(D, G, COL) {
     const x0 = ox - cx * S, y0 = oy - cy * S;
     const x1 = x0 + ic.w * S, y1 = y0 + ic.h * S;
     const bb = name === 'sourceL1L2L3N'
-      ? [-67, -42, 7, 4]
+      ? [-76, -42, 7, 4]
       : [Math.min(x0, -12), Math.min(y0, -12), Math.max(x1, 12), Math.max(y1, 12)];
 
     let srcN = undefined;
     let multiSrc = undefined;
+    let isEarthSink = false;
     if (isSource) {
       if (name === 'sourceL1') srcN = 'L1';
       else if (name === 'sourceL2') srcN = 'L2';
       else if (name === 'sourceL3') srcN = 'L3';
       else if (name === 'sourceN') srcN = 'N';
-      else if (name === 'sourceGnd' || name === 'junctionPE') srcN = 'PE';
+      else if (name === 'sourcePE') srcN = 'PE';
+      else if (name === 'sourceGnd' || name === 'junctionPE') isEarthSink = true;
       else if (name === 'sourcePlus') srcN = 'P';
       else if (name === 'sourceNegative') srcN = 'M';
       else if (name === 'battery') multiSrc = ['P', 'M'];
@@ -367,8 +382,9 @@ export function applyIcons(D, G, COL) {
       t,
       p: pPairs,
       pre,
-      pins: ic.tags || [],
+      pins: isSource ? [] : (ic.tags || []),
       bb,
+      ...(isEarthSink ? { earth: true } : {}),
       ...(isArrow ? { link: true } : {}),
       ...(srcN ? { n: srcN } : {}),
       ...(multiSrc ? { multiSrc } : {}),
@@ -381,7 +397,8 @@ export function applyIcons(D, G, COL) {
             const x = (i - 3) * 20, c = brightSrcCol(ph, COL[ph]);
             return `<path d="M${x} 0V-28" style="stroke:${c};stroke-width:1.8"/>` +
                    `<circle cx="${x}" cy="-34" r="6" style="stroke:${c};stroke-width:1.6;fill:${c}28"/>` +
-                   uprightText(e, ph, x, -34, 7.5, c);
+                   uprightText(e, ph, x, -34, 7.5, c) +
+                   pinLeftText(e, ph, x - 6, -6);
           }).join('');
         }
         let f = 0;
@@ -433,6 +450,13 @@ function uprightText(e, txt, x, y, size, col) {
   const rotDeg = -(e?.r || 0) * 90;
   return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" ` +
          `style="font-size:${size}px;font-weight:700;fill:${col};paint-order:stroke fill;stroke:var(--panel);stroke-width:1.5px;stroke-linejoin:round" ` +
+         `transform="rotate(${rotDeg} ${x} ${y})">${txt}</text>`;
+}
+
+function pinLeftText(e, txt, x, y) {
+  if (state.opt?.pins === false || state.opt?.hideTags) return '';
+  const rotDeg = -(e?.r || 0) * 90;
+  return `<text x="${x}" y="${y}" text-anchor="end" dominant-baseline="central" class="tm-pin" ` +
          `transform="rotate(${rotDeg} ${x} ${y})">${txt}</text>`;
 }
 
