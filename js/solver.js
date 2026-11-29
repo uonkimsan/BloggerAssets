@@ -136,6 +136,7 @@ export function solve() {
   });
 
   // ៤. ត្រួតពិនិត្យសៀគ្វីខ្លី (Short Circuit)
+  // ចំណាំ៖ N និង PE មានសក្តានុពល 0V ដូចគ្នា (ប្រព័ន្ធ TN-C / PEN) អាចភ្ជាប់បញ្ចូលគ្នាបានដោយមិនឆ្លងសៀគ្វី
   let short = false;
   net.forEach(s => {
     const acPhases = ['L1', 'L2', 'L3'].filter(x => s.has(x));
@@ -143,7 +144,12 @@ export function solve() {
     const hasPE = s.has('PE');
     const hasP = s.has('P');
     const hasM = s.has('M');
-    if (acPhases.length > 1 || ((acPhases.length >= 1 || hasN) && hasPE) || (hasP && hasM)) {
+    if (
+      acPhases.length > 1 ||
+      (acPhases.length >= 1 && hasN) ||
+      (acPhases.length >= 1 && hasPE) ||
+      (hasP && hasM)
+    ) {
       short = true;
     }
   });
