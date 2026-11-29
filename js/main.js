@@ -715,7 +715,11 @@ function bindPins(e, d) {
 
 function panel(m) {
   ['#lib', '#menu'].forEach(s => { const el = Q(s); if (el) el.hidden = s != '#' + m; });
-  const bd = Q('#bd'); if (bd) bd.hidden = !m;
+  // បើកផ្ទាំងស្រមោល #bd តែពេលបើកម៉ឺនុយ (#menu) ប៉ុណ្ណោះ — ពេលបើកបណ្ណាល័យ (#lib) ទុកឱ្យចុចអូសឧបករណ៍លើប្លង់បានដោយសេរី!
+  const bd = Q('#bd');
+  if (bd) bd.hidden = m !== 'menu';
+  const libBtn = Q('#libbtn');
+  if (libBtn) libBtn.classList.toggle('on', m === 'lib');
   if (m == 'menu' && Q('#pn')) Q('#pn').textContent = state.proj;
 }
 
