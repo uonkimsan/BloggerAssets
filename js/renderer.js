@@ -76,12 +76,11 @@ export function draw() {
   state.els.forEach(e => {
     const d = D[e.type];
     const res = (state.sim && state.live && d.ld) ? state.live.en(e) : false;
-    const isAutoSwitch = d.k === 'A' || d.k === 'T' || e.type === 'ic_phaseFailure';
     const st = {
       on: !!(res && res.on && !state.live.short),
       dir: res ? res.dir : 1,
       spd: res ? (res.spd || 1) : 1,
-      cl: (!state.sim && isAutoSwitch) ? false : cond(e),
+      cl: cond(e),
       pr: state.sim && state.pressed.has(e.id),
       tr: state.tripped.has(e.tag),
       a: state.ang
@@ -110,14 +109,20 @@ export function draw() {
       if (d.tm && state.sim && state.live && state.live.en(e)) {
         timeStr = `${Math.max(0, e.sec - (state.acc[e.id] || 0)).toFixed(1)}s`;
       }
-
-      const isVerticalPart = e.r % 2 === 1 || d.t.length >= 3 || e.type.startsWith('mot');
+      const isVerticalPins = d.t.length >= 2 && Math.abs(d.t[0][0] - d.t[d.t.length - 1][0]) < 0.01 && Math.abs(d.t[0][1] - d.t[d.t.length - 1][1]) > 0.5;
+      const isVerticalPart = isVerticalPins ? (e.r % 2 === 0) : (e.r % 2 === 1 || d.t.length >= 3 || e.type.startsWith('mot'));
       const lockBadge = e.locked ? ' 🔒' : '';
       if (isVerticalPart) {
         const hasActuatorLeft = /btn|button|estop|emergency|roller|sw/i.test(e.type);
         const tagGap = hasActuatorLeft ? 20 : 12;
         const txX = e.x * G + minX - tagGap;
-        const txY = e.y * G + midY;
+        let centerY = midY;
+        if (isVerticalPins) {
+          const r0 = rot(d.t[0][0], d.t[0][1], e.r);
+          const r1 = rot(d.t[d.t.length - 1][0], d.t[d.t.length - 1][1], e.r);
+          centerY = ((r0[1] + r1[1]) / 2) * G;
+        }
+        const txY = e.y * G + centerY;
         h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" transform="rotate(-90 ${txX} ${txY})">${label}${lockBadge}</text>`;
         if (timeStr) {
           const tmX = txX - 11;

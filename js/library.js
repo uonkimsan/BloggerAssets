@@ -59,8 +59,6 @@ export const LIBRARY_ITEMS = {
   ic_isolator3p:    { k: 'P', km: 'កុងតាក់ផ្តាច់ចរន្ត 3P', en: 'Isolator 3P' },
   ic_isolator4p:    { k: 'P', km: 'កុងតាក់ផ្តាច់ចរន្ត 4P', en: 'Isolator 4P' },
   ol3:              { k: 'P', km: 'រ៉េឡេកម្ដៅ 3P', en: 'Thermal Overload 3P' },
-  olNC:             { k: 'P', km: 'ជំនួយកម្ដៅ NC (95-96)', en: 'Overload NC (95-96)' },
-  olNO:             { k: 'P', km: 'ជំនួយកម្ដៅ NO (97-98)', en: 'Overload NO (97-98)' },
   ic_phaseFailure:  { k: 'P', km: 'រ៉េឡេការពារបាត់ហ្វាស', en: 'Phase Failure Relay' },
 
   // --- ប៊ូតុង និងកុងតាក់ (Buttons & Switches - W) ---
@@ -108,6 +106,8 @@ export const LIBRARY_ITEMS = {
   lampRun:          { k: 'L', km: 'ចង្កៀង Run (បៃតង)', en: 'Run Light (Green)' },
   lampStop:         { k: 'L', km: 'ចង្កៀង Stop (ក្រហម)', en: 'Stop Light (Red)' },
   lampTrip:         { k: 'L', km: 'ចង្កៀង Trip (ទឹកក្រូច)', en: 'Trip Light (Amber)' },
+  lampBlue:         { k: 'L', km: 'ចង្កៀងសញ្ញា (ខៀវ)', en: 'Pilot Light (Blue)' },
+  lampWhite:        { k: 'L', km: 'ចង្កៀងសញ្ញា (ស)', en: 'Pilot Light (White)' },
   ic_lampBlink:     { k: 'L', km: 'ចង្កៀងភ្លឹបភ្លែត', en: 'Blinking Light' },
   buzz:             { k: 'L', km: 'សំឡេងរោទិ៍ Buzzer', en: 'Buzzer' },
   ic_siren:         { k: 'L', km: 'ស៊ីរ៉ែនប្រកាសអាសន្ន', en: 'Siren' },

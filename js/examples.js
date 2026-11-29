@@ -17,15 +17,15 @@ export const EXAMPLES = {
 
       // សៀគ្វីកម្លាំង (Power Circuit)
       m('srcL1', 2, 2); m('srcL2', 3, 2); m('srcL3', 4, 2);
-      m('brk3', 2, 4, 'Q1'); m('ct3', 2, 8, 'K1'); m('ol3', 2, 12, 'F1'); m('mot3', 2, 16, 'M1');
+      m('brk3', 2, 4, 'Q1'); m('ct3', 2, 8, 'KM1'); m('ol3', 2, 12, 'F1'); m('mot3', 2, 16, 'M1');
 
       // សៀគ្វីបញ្ជា (Control Circuit)
       m('srcL1', 9, 2); m('olNC', 9, 4, 'F1', 1); m('btnNC', 9, 7, 'S1', 1); m('btnNO', 9, 10, 'S2', 1);
-      m('conNO', 12, 10, 'K1', 1); m('coil', 9, 14, 'K1', 1); m('srcN', 9, 18, '', 2);
+      m('conNO', 12, 10, 'KM1', 1); m('coil', 9, 14, 'KM1', 1); m('srcN', 9, 18, '', 2);
 
       // អំពូលសញ្ញា Run, Stop, Trip
-      m('conNO', 15, 10, 'K1', 1); m('lampRun', 15, 14, 'H1(Run)', 1);
-      m('conNC', 18, 10, 'K1', 1); m('lampStop', 18, 14, 'H2(Stop)', 1);
+      m('conNO', 15, 10, 'KM1', 1); m('lampRun', 15, 14, 'H1(Run)', 1);
+      m('conNC', 18, 10, 'KM1', 1); m('lampStop', 18, 14, 'H2(Stop)', 1);
       m('olNO', 21, 4, 'F1', 1);  m('lampTrip', 21, 14, 'H3(Trip)', 1);
 
       state.wires = [
@@ -46,17 +46,17 @@ export const EXAMPLES = {
   // ២. សៀគ្វីត្រឡប់ទិសម៉ូទ័រ (Forward - Reverse)
   rev: {
     name: '២. សៀគ្វីត្រឡប់ទិសម៉ូទ័រ (Forward - Reverse)',
-    desc: 'បញ្ជាម៉ូទ័រវិលទៅមុខ (S2 -> K1) និងត្រឡប់ក្រោយ (S3 -> K2) ដោយមានប្រព័ន្ធការពារចាក់សោរគ្នា (Interlock) និងអំពូលសញ្ញា Run/Stop/Trip។',
+    desc: 'បញ្ជាម៉ូទ័រវិលទៅមុខ (S2 -> KM1) និងត្រឡប់ក្រោយ (S3 -> KM2) ដោយមានប្រព័ន្ធការពារចាក់សោរគ្នា (Interlock) និងអំពូលសញ្ញា Run/Stop/Trip។',
     build() {
       state.els = []; state.wires = []; state.nid = 1;
       const m = (t, x, y, tag = '', r = 0, sec = 3) =>
         state.els.push({ id: state.nid++, type: t, x, y, r, tag, sec });
 
-      // សៀគ្វីកម្លាំង (Power Circuit - ប្តូរហ្វាស L1 និង L3 នៅ K2)
+      // សៀគ្វីកម្លាំង (Power Circuit - ប្តូរហ្វាស L1 និង L3 នៅ KM2)
       m('srcL1', 2, 2); m('srcL2', 3, 2); m('srcL3', 4, 2);
       m('brk3', 2, 4, 'Q1');
-      m('ct3', 2, 10, 'K1');
-      m('ct3', 6, 10, 'K2');
+      m('ct3', 2, 10, 'KM1');
+      m('ct3', 6, 10, 'KM2');
       m('ol3', 2, 16, 'F1');
       m('mot3', 2, 20, 'M1');
 
@@ -65,22 +65,22 @@ export const EXAMPLES = {
       m('olNC', 11, 4, 'F1', 1);
       m('btnNC', 11, 7, 'S1', 1);
 
-      // ជួរ Forward (K1)
+      // ជួរ Forward (KM1)
       m('btnNO', 11, 10, 'S2(FWD)', 1);
-      m('conNO', 14, 10, 'K1', 1);
-      m('conNC', 11, 13, 'K2', 1);
-      m('coil', 11, 16, 'K1', 1);
+      m('conNO', 14, 10, 'KM1', 1);
+      m('conNC', 11, 13, 'KM2', 1);
+      m('coil', 11, 16, 'KM1', 1);
 
-      // ជួរ Reverse (K2)
+      // ជួរ Reverse (KM2)
       m('btnNO', 17, 10, 'S3(REV)', 1);
-      m('conNO', 20, 10, 'K2', 1);
-      m('conNC', 17, 13, 'K1', 1);
-      m('coil', 17, 16, 'K2', 1);
+      m('conNO', 20, 10, 'KM2', 1);
+      m('conNC', 17, 13, 'KM1', 1);
+      m('coil', 17, 16, 'KM2', 1);
 
       // អំពូលសញ្ញា
-      m('conNO', 23, 10, 'K1', 1); m('lampRun', 23, 16, 'H1(FWD)', 1);
-      m('conNO', 26, 10, 'K2', 1); m('lampRun', 26, 16, 'H2(REV)', 1);
-      m('conNC', 29, 9, 'K1', 1);  m('conNC', 29, 12, 'K2', 1); m('lampStop', 29, 16, 'H3(Stop)', 1);
+      m('conNO', 23, 10, 'KM1', 1); m('lampRun', 23, 16, 'H1(FWD)', 1);
+      m('conNO', 26, 10, 'KM2', 1); m('lampRun', 26, 16, 'H2(REV)', 1);
+      m('conNC', 29, 9, 'KM1', 1);  m('conNC', 29, 12, 'KM2', 1); m('lampStop', 29, 16, 'H3(Stop)', 1);
       m('olNO', 32, 4, 'F1', 1);   m('lampTrip', 32, 16, 'H4(Trip)', 1);
 
       m('srcN', 11, 20, '', 2);
@@ -312,7 +312,7 @@ export const EXAMPLES = {
   // ៦. សៀគ្វីរ៉េឡេការពារបាត់ហ្វាស (Phase Failure Protection)
   phasefail: {
     name: '៦. សៀគ្វីការពារបាត់ហ្វាស (Phase Failure Relay)',
-    desc: 'រ៉េឡេការពារបាត់ហ្វាស (-F2) ត្រួតពិនិត្យហ្វាស L1-L2-L3។ សាកល្បងចុចផ្តាច់ Q2 (ហ្វាស L2) ពេលម៉ូទ័រកំពុងរត់ វានឹងផ្តាច់ K1 និងបំភ្លឺភ្លើងអាសន្ន H2 ភ្លាម!',
+    desc: 'រ៉េឡេការពារបាត់ហ្វាស (-F2) ត្រួតពិនិត្យហ្វាស L1-L2-L3។ សាកល្បងចុចផ្តាច់ Q2 (ហ្វាស L2) ពេលម៉ូទ័រកំពុងរត់ វានឹងផ្តាច់ KM1 និងបំភ្លឺភ្លើងអាសន្ន H2 ភ្លាម!',
     build() {
       state.els = []; state.wires = []; state.nid = 1;
       const m = (t, x, y, tag = '', r = 0, sec = 3) =>
@@ -322,7 +322,7 @@ export const EXAMPLES = {
       m('srcL1', 2, 2); m('srcL2', 3, 2); m('srcL3', 4, 2);
       m('brk3', 2, 4, 'Q1');
       m('brk1', 3, 7, 'Q2(Test)', 1);
-      m('ct3', 2, 10, 'K1');
+      m('ct3', 2, 10, 'KM1');
       m('ol3', 2, 14, 'F1');
       m('mot3', 2, 18, 'M1');
 
@@ -334,13 +334,13 @@ export const EXAMPLES = {
       m('olNC', 12, 4, 'F1', 1);
       m('btnNC', 12, 7, 'S1', 1);
       m('btnNO', 12, 10, 'S2', 1);
-      m('conNO', 15, 10, 'K1', 1);
+      m('conNO', 15, 10, 'KM1', 1);
       m('conNO', 12, 13, 'F2', 1);
-      m('coil', 12, 16, 'K1', 1);
+      m('coil', 12, 16, 'KM1', 1);
       m('srcN', 12, 20, '', 2);
 
       // អំពូលសញ្ញា Run (H1) និង អំពូលអាសន្នពេលបាត់ហ្វាស (H2)
-      m('conNO', 18, 10, 'K1', 1);
+      m('conNO', 18, 10, 'KM1', 1);
       m('lampRun', 18, 16, 'H1(Run)', 1);
       m('conNC', 21, 7, 'F2', 1);
       m('lampTrip', 21, 16, 'H2(PhaseLoss)', 1);

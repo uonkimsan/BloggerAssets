@@ -154,7 +154,7 @@ export function refresh() {
 function onKey(ev) {
   const tg = ev.target && ev.target.tagName;
   if (tg == 'INPUT' || tg == 'TEXTAREA' || tg == 'SELECT') return;
-  const k = (ev.key || '').toLowerCase(), c = ev.ctrlKey || ev.metaKey, run = fn => { ev.preventDefault && ev.preventDefault(); fn(); };
+  const k = (ev.key || '').toLowerCase(), c = ev.ctrlKey || ev.metaKey, run = fn => { ev.preventDefault && ev.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); fn(); };
   if (k == 'escape') {
     closeMenu();
     if (state.wireMode) A.wiremode();

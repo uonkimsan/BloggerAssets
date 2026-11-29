@@ -1,7 +1,7 @@
 /* ==========================================================================
    ឯកសារ៖ js/symbols.js
    តួនាទី៖ ជំនួសនិមិត្តសញ្ញាចាស់ និងទាញយកនិមិត្តសញ្ញា SVG ទាំងអស់ (>100 icons) ពី js/icons.js
-   ចូលក្នុងបណ្ណាល័យឧបករណ៍ដោយស្វ័យប្រវត្តិ (Auto-Register All IEC Symbols)
+   ចូលក្នុងបណ្ណាល័យឧបករណ៍ដោយស្វ័យប្រវត្តិ (Auto-Register All IEC 81346 Symbols)
    ========================================================================== */
 import { state } from './state.js';
 import { ICONS } from './icons.js';
@@ -11,11 +11,11 @@ export const ICON_OF = {
   fuse: 'fuse1p', brk1: 'breaker1p', brk2: 'breaker2p', brk3: 'breaker3p', mbrk3: 'motorBreaker3p', ol3: 'overload3p', olNC: 'contactNC', olNO: 'contactNO',
   btnNO: 'buttonNO', btnNC: 'buttonNC', estop: 'emergencyNC', swNO: 'switchNO',
   coil: 'coil', timerOn: 'coilDelayOn', timerOff: 'coilDelayOff', conNO: 'contactNO', conNC: 'contactNC', tmNO: 'contactNODelayOn', tmNC: 'contactNCDelayOn',
-  ct3: 'contactor3p', lamp: 'lamp', lampRun: 'lamp', lampStop: 'lamp', lampTrip: 'lamp', buzz: 'buzzer', mot1: 'motor1ph', mot3: 'motor3ph'
+  ct3: 'contactor3p', lamp: 'lamp', lampRun: 'lamp', lampStop: 'lamp', lampTrip: 'lamp', lampBlue: 'lamp', lampWhite: 'lamp', buzz: 'buzzer', mot1: 'motor1ph', mot3: 'motor3ph'
 };
 const ADOPT = new Set(['mbrk3', 'mot1']);
 const SKIP_ICONS = new Set(['motor', 'breaker']);
-const SIM = { lamp: 'var(--lamp)', lampRun: '#10b981', lampStop: '#ef4444', lampTrip: '#f59e0b', buzz: 'var(--lamp)' };
+const SIM = { lamp: 'var(--lamp)', lampRun: '#10b981', lampStop: '#ef4444', lampTrip: '#f59e0b', lampBlue: '#3b82f6', lampWhite: '#f8fafc', buzz: 'var(--lamp)' };
 const ROT = { 0: (x, y) => [x, y], 90: (x, y) => [-y, x], 180: (x, y) => [-x, -y], 270: (x, y) => [y, -x] };
 
 const COMPONENT_META = {
@@ -169,21 +169,32 @@ function resolveCategory(name, ic) {
 function guessPrefix(name, k) {
   const n = name.toLowerCase();
   if (n.startsWith('arrow')) return 'X';
-  if (n.startsWith('generator')) return 'GS';
-  if (n === 'battery' || n.startsWith('powersupply')) return 'V';
+  if (n === 'diode') return 'V';
+  if (n.startsWith('generator')) return 'G';
+  if (n === 'battery') return 'GB';
+  if (n.startsWith('powersupply')) return 'UG';
   if (k === 'S' || k === 'X') return undefined;
   if (k === 'M') return 'M';
   if (k === 'L') return (n.includes('buzzer') || n.includes('siren') || n.includes('ring')) ? 'HA' : 'H';
-  if (k === 'C') return (n.includes('delay') || n.includes('flasher')) ? 'KT' : 'K';
-  if (k === 'T') return 'K';
-  if (k === 'A') return n.includes('delay') ? 'KT' : 'K';
-  if (k === 'W') return 'S';
+  if (k === 'C') {
+    if (n.includes('delay') || n.includes('flasher')) return 'KT';
+    if (n.includes('solenoid')) return 'YV';
+    return 'KM';
+  }
+  if (k === 'T') return 'KM';
+  if (k === 'A') return n.includes('delay') ? 'KT' : 'KM';
+  if (k === 'W') {
+    if (n.startsWith('button') || n.startsWith('emergency')) return 'SB';
+    if (n.startsWith('roller')) return 'SQ';
+    return 'SA';
+  }
   if (k === 'P') {
     if (n.startsWith('fuse') || n.startsWith('overload') || n.startsWith('phase')) return 'F';
     if (n.startsWith('motorbreaker')) return 'QM';
-    return 'Q';
+    if (n.startsWith('isolator')) return 'QS';
+    return 'QF';
   }
-  return 'K';
+  return 'KM';
 }
 
 export function applyIcons(D, G, COL) {
@@ -252,6 +263,10 @@ export function applyIcons(D, G, COL) {
       if (isMot && s.on) {
         body = body.replace(/fill\s*:\s*none/gi, 'fill:var(--simfill)');
       }
+      const activeSim = (d.k === 'L' && e.lampColor) ? e.lampColor : sim;
+      if (d.k === 'L' && s.on && activeSim !== 'var(--lamp)') {
+        body = body.replace(/fill\s*:\s*var\(--lamp\)/gi, `fill:${activeSim} !important`);
+      }
       let spinOverlay = '';
       if (s.on && isMot) {
         const xs = d.t.map(p => p[0] * G);
@@ -260,7 +275,7 @@ export function applyIcons(D, G, COL) {
         const spinR = type === 'mot3' ? 25 : 22;
         spinOverlay = motorSpin360(mcX, mcY, spinR, s.a || 0, s.dir || 1);
       }
-      return `<g transform="${tf}" style="--simfill:${sim}">${body}</g>${spinOverlay}`;
+      return `<g transform="${tf}" style="--simfill:${activeSim};--lamp:${activeSim}">${body}</g>${spinOverlay}`;
     };
   });
 
@@ -290,7 +305,6 @@ export function applyIcons(D, G, COL) {
     const pre = guessPrefix(name, k);
     const isMotor = k === 'M';
     const isCoilOrLoad = k === 'C' || k === 'L' || isMotor;
-    const isTimer = name.includes('Delay') || name.includes('Flasher');
     const isAuxOrContactor = k === 'A' || k === 'T';
     const isMomentaryBtn = name.startsWith('button');
     const isPhaseFail = name === 'phaseFailure';
@@ -321,7 +335,7 @@ export function applyIcons(D, G, COL) {
     } else if (isPhaseFail) {
       condFn = (e, pairIdx = 0) => {
         const ok = !!state.out[e.tag];
-        return pairIdx === 0 ? !ok : ok; // ជើង 11-12 (NC) បិទពេលបាត់ហ្វាស, ជើង 11-14 (NO) បិទពេលគ្រប់ 3 ហ្វាស
+        return pairIdx === 0 ? !ok : ok;
       };
     } else if (is3Pos) {
       condFn = (e, pairIdx = 0) => {
@@ -410,7 +424,7 @@ export function applyIcons(D, G, COL) {
           f = state.out[e.tag] ? 1 : 0;
         } else if (ic.ef && condFn) {
           const isClosed = condFn(e, 0);
-          f = ic.ef[isClosed ? 1 : 0] || 0;
+          f = name.startsWith('contactorNC') ? (isClosed ? 1 : 0) : (ic.ef[isClosed ? 1 : 0] || 0);
         } else if (isCoilOrLoad && !isMotor) {
           if (name === 'coilLatch' || name === 'coilFlasher') {
             f = state.out[e.tag] ? 1 : 0;
@@ -421,6 +435,10 @@ export function applyIcons(D, G, COL) {
         let body = cleanTextPaths(ic.fr[f] || ic.fr[0] || '', isMotor);
         if (isMotor && s.on) {
           body = body.replace(/fill\s*:\s*none/gi, 'fill:var(--simfill)');
+        }
+        const activeSim = (k === 'L' && e.lampColor) ? e.lampColor : simFill;
+        if (k === 'L' && s.on && activeSim !== 'var(--lamp)') {
+          body = body.replace(/fill\s*:\s*var\(--lamp\)/gi, `fill:${activeSim} !important`);
         }
         let genFill = '';
         if (name === 'generator3ph' && s.on) {
@@ -434,7 +452,7 @@ export function applyIcons(D, G, COL) {
           const speedMult = (s.spd || 1) > 1 ? 2.2 : 1;
           spinOverlay = motorSpin360(mcX, mcY, spinR, (s.a || 0) * speedMult, s.dir || 1);
         }
-        return `<g transform="${tf}" style="--simfill:${simFill}">${genFill}${body}</g>${spinOverlay}`;
+        return `<g transform="${tf}" style="--simfill:${activeSim};--lamp:${activeSim}">${genFill}${body}</g>${spinOverlay}`;
       }
     };
   });
@@ -534,6 +552,7 @@ function bbFor(type, t, G, ic) {
   const minY = Math.min(...ys), maxY = Math.max(...ys);
   if (type === 'mot3') return [-10, -4, 50, 56];
   if (type === 'mot1') return [-16, -4, 36, 56];
+  if (type.startsWith('lamp')) return [0, -12, 40, 12];
   if (type.startsWith('btn') || type === 'estop' || type === 'swNO') return [minX - 6, minY - 22, maxX + 6, maxY + 10];
   const pad = Math.max(12, Math.min(ic.w, ic.h) * S * 0.28);
   return [minX - pad, minY - pad, maxX + pad, maxY + pad];

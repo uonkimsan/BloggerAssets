@@ -154,6 +154,64 @@ function nextIecNum(prefix, selfId) {
   return String(n);
 }
 
+// ពិនិត្យមើលថាតើឈ្មោះ Tag ថ្មីជាន់ជាមួយឧបករណ៍ផ្សេងដែលមានរួចហើយឬអត់
+// ចំណាំ៖
+// - កុងតាក់ជំនួយ (k === 'A') និងព្រួញភ្ជាប់ (link) អាចប្រើឈ្មោះដូចបូប៊ីន/ឧបករណ៍មេបានជានិច្ច
+// - បូប៊ីន (k === 'C') អាចដាក់ឈ្មោះដូចកុងតាក់ទ័រកម្លាំង (k === 'T') បាន (ឧ. បូប៊ីន -KM1 បញ្ជាកុងតាក់ទ័រ -KM1)
+function findDuplicateTagEl(newTag, selfId) {
+  const selfEl = state.els.find(el => el.id === selfId);
+  const selfDef = selfEl ? D[selfEl.type] : null;
+  if (selfDef && (selfDef.k === 'A' || selfDef.link)) return null;
+
+  const clean = String(newTag || '').trim().replace(/^-+/, '').toUpperCase();
+  if (!clean) return null;
+  return state.els.find(el => {
+    if (el.id === selfId) return false;
+    const od = D[el.type];
+    if (!od || od.k === 'A' || od.link) return false;
+    // បូប៊ីន (C) និងកុងតាក់ទ័រកម្លាំង (T) គឺជាផ្នែកតែមួយរបស់ Contactor (ឧ. Coil -KM1 និង Power Contacts -KM1)
+    if (selfDef && ((selfDef.k === 'C' && od.k === 'T') || (selfDef.k === 'T' && od.k === 'C'))) return false;
+    return String(el.tag || '').trim().replace(/^-+/, '').toUpperCase() === clean;
+  }) || null;
+}
+
+// បង្ហាញផ្ទាំងជូនដំណឹងពេលបញ្ចូលឈ្មោះ Tag ជាន់គ្នា (មិនអនុញ្ញាតឱ្យជាន់ឈ្មោះគ្នាឡើយ)
+function warnDuplicateTag(targetEl, rawNewTag, dupEl, prevTag = '') {
+  const clean = String(rawNewTag || '').trim().replace(/^-+/, '');
+  const dispTag = '-' + clean;
+  const parsed = splitIecTag(clean);
+  const autoTag = parsed.prefix ? (parsed.prefix + nextIecNum(parsed.prefix, targetEl.id)).slice(0, 8) : '';
+  const fallbackTag = autoTag || prevTag;
+  const dupName = D[dupEl.type]?.nm || dupEl.type;
+
+  // ការពារកុំឱ្យឈ្មោះជាន់គ្នាភ្លាមៗ ទោះអ្នកប្រើចុចប៊ូតុងបិទ (Close) ក៏ដោយ
+  targetEl.tag = fallbackTag;
+  sheet();
+  draw();
+
+  modal(
+    '⚠️ មិនអាចប្រើឈ្មោះ Tag ជាន់គ្នាបានទេ!',
+    `<div style="font-size:13px;line-height:1.65;margin-bottom:14px">
+      ឈ្មោះ <b style="color:var(--danger)">${esc(dispTag)}</b> កំពុងត្រូវបានប្រើប្រាស់ដោយឧបករណ៍ <b>${esc(dupName)}</b> រួចហើយ!<br>
+      <span style="color:var(--muted);font-size:12px">តាមស្តង់ដារ IEC ឧបករណ៍នៅក្នុងសៀគ្វីអានុភាព និងឧបករណ៍មេនីមួយៗ ត្រូវមានលេខសម្គាល់ដាច់ដោយឡែកពីគ្នា ដើម្បីចៀសវាងការភាន់ច្រឡំ។</span>
+    </div>
+    <div class="row" style="justify-content:flex-end;gap:8px">
+      ${autoTag ? `<button type="button" class="b pri" id="dup-use-auto">✓ ប្តូរទៅឈ្មោះថ្មី (-${esc(autoTag)})</button>` : ''}
+    </div>`,
+    () => {
+      const btnAuto = Q('#dup-use-auto');
+      if (btnAuto) {
+        btnAuto.onclick = () => {
+          targetEl.tag = autoTag;
+          A.mclose();
+          sheet();
+          draw();
+        };
+      }
+    }
+  );
+}
+
 const ser = () => JSON.stringify({
   app: 'Simurelay-MCC',
   version: 1,
@@ -205,8 +263,10 @@ function setWireMode(on) {
 
 // ចាប់ផ្តើម ឬបញ្ឈប់ Simulation
 function run() {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   if (state.wireMode) setWireMode(false);
   panel();
+  if (!propPinned) propOpen = false;
   state.sim = !state.sim;
   if (state.sim) {
     state.out = {}; state.acc = {}; state.pressed.clear(); state.sel = null; state.selW = -1; state.last = 0;
@@ -217,6 +277,9 @@ function run() {
   } else {
     clearInterval(state.tm);
     state.live = null;
+    state.out = {};
+    state.acc = {};
+    state.latchPrev = {};
     state.pressed.clear();
     state.tog.clear();
     state.tripped.clear();
@@ -242,11 +305,10 @@ function place(t, customText = '', dropGrid = null, keepLibOpen = true) {
   const x = dropGrid ? dropGrid[0] : Math.round((state.v.x + (r.width || 800) / state.v.k / 2) / G);
   const y = dropGrid ? dropGrid[1] : Math.round((state.v.y + (r.height || 600) / state.v.k / 2) / G);
 
-  let n = 1;
-  if (d.pre !== undefined) while (state.els.some(e => D[e.type].pre == d.pre && e.tag == d.pre + n)) n++;
+  const newTag = d.pre === undefined ? '' : (d.pre + nextIecNum(d.pre, -1)).slice(0, 8);
   state.els.push({
     id: state.nid, type: t, x, y, r: defR,
-    tag: d.pre === undefined ? '' : (d.k == 'A' || d.k == 'T' ? d.pre + '1' : d.pre + n),
+    tag: newTag,
     sec: 3,
     locked: false,
     ...(d.isText ? {
@@ -456,6 +518,34 @@ function sheet() {
     }
     html += `</div>`;
 
+    // ផ្នែកជ្រើសរើសពណ៌អំពូលសញ្ញាតាមចិត្ត (Custom Indicator Color)
+    if (d.k === 'L') {
+      const defLampMap = { lamp: '#eab308', lampRun: '#10b981', lampStop: '#ef4444', lampTrip: '#f59e0b', lampBlue: '#3b82f6', lampWhite: '#f8fafc', ic_lampBlink: '#eab308' };
+      const curLampCol = e.lampColor || defLampMap[e.type] || '#eab308';
+      const presets = [
+        ['#ef4444', 'ក្រហម (Red)'],
+        ['#10b981', 'បៃតង (Green)'],
+        ['#eab308', 'លឿង (Yellow)'],
+        ['#f59e0b', 'ទឹកក្រូច (Amber)'],
+        ['#3b82f6', 'ខៀវ (Blue)'],
+        ['#f8fafc', 'ស (White)'],
+        ['#a855f7', 'ស្វាយ (Purple)'],
+        ['#ec4899', 'ផ្កាឈូក (Pink)']
+      ].map(([hex, title]) =>
+        `<button type="button" class="lamp-sw ${curLampCol.toLowerCase() === hex.toLowerCase() ? 'act' : ''}" data-lamp-col="${hex}" title="${title}" style="width:24px;height:24px;border-radius:50%;background:${hex};border:2px solid ${curLampCol.toLowerCase() === hex.toLowerCase() ? 'var(--accent)' : 'rgba(148,163,184,.5)'};cursor:pointer"></button>`
+      ).join('');
+
+      html +=
+        `<div class="prop-card">
+          <div class="prop-sec-lbl">🎨 ពណ៌អំពូលសញ្ញា (Indicator Color)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            ${presets}
+            <input type="color" id="lamp-col-pick" value="${esc(curLampCol)}" title="ជ្រើសរើសពណ៌ផ្សេងទៀត" style="width:30px;height:26px;padding:1px;border-radius:6px;border:1px solid var(--grid);cursor:pointer;background:transparent">
+            ${e.lampColor ? `<button type="button" class="b" id="lamp-col-reset" style="padding:3px 7px;font-size:11px">ដើម</button>` : ''}
+          </div>
+        </div>`;
+    }
+
     // ផ្នែក Settings (Rating & Curve) សម្រាប់ឧបករណ៍ការពារ (Protection: MCB, MPCB, Fuse, Overload)
     if (d.k === 'P') {
       const curRating = e.rating || '16 A';
@@ -561,8 +651,16 @@ function sheet() {
       num = nextIecNum(pre, e.id);
       if (tgNum) tgNum.value = num;
     }
+    const prevTag = e.tag;
+    const candidateTag = (pre + num).slice(0, 8);
+    const dupEl = findDuplicateTagEl(candidateTag, e.id);
     push();
-    e.tag = (pre + num).slice(0, 8);
+    if (dupEl) {
+      vib(15);
+      warnDuplicateTag(e, candidateTag, dupEl, prevTag);
+      return;
+    }
+    e.tag = candidateTag;
     vib(8);
     sheet();
     draw();
@@ -578,8 +676,16 @@ function sheet() {
     chip.onclick = () => {
       const code = chip.dataset.iecPre;
       const curNum = (tgNum && tgNum.value.trim()) ? tgNum.value.trim() : nextIecNum(code, e.id);
+      const prevTag = e.tag;
+      const candidateTag = (code + curNum).slice(0, 8);
+      const dupEl = findDuplicateTagEl(candidateTag, e.id);
       push();
-      e.tag = (code + curNum).slice(0, 8);
+      if (dupEl) {
+        vib(15);
+        warnDuplicateTag(e, candidateTag, dupEl, prevTag);
+        return;
+      }
+      e.tag = candidateTag;
       vib(8);
       sheet();
       draw();
@@ -625,6 +731,35 @@ function sheet() {
       push();
       e.curve = elCurve.value;
       sheet();
+    };
+  }
+
+  // ភ្ជាប់ Event ប្តូរពណ៌អំពូលសញ្ញា
+  document.querySelectorAll('[data-lamp-col]').forEach(btn => {
+    btn.onclick = () => {
+      push();
+      e.lampColor = btn.dataset.lampCol;
+      vib(8);
+      sheet();
+      draw();
+    };
+  });
+  const lampPick = Q('#lamp-col-pick');
+  if (lampPick) {
+    lampPick.onfocus = push;
+    lampPick.oninput = () => {
+      e.lampColor = lampPick.value;
+      draw();
+    };
+    lampPick.onchange = () => sheet();
+  }
+  const lampReset = Q('#lamp-col-reset');
+  if (lampReset) {
+    lampReset.onclick = () => {
+      push();
+      delete e.lampColor;
+      sheet();
+      draw();
     };
   }
 
@@ -734,6 +869,7 @@ function load(d) {
     x: Number(e.x) || 0, y: Number(e.y) || 0, r: ((+e.r | 0) % 4 + 4) % 4,
     tag: String(e.tag ?? '').slice(0, 8), sec: +e.sec || 0,
     locked: !!e.locked,
+    ...(e.lampColor ? { lampColor: String(e.lampColor).slice(0, 20) } : {}),
     ...(e.rating ? { rating: String(e.rating).slice(0, 12) } : {}),
     ...(e.curve ? { curve: String(e.curve).slice(0, 16) } : {}),
     ...(e.text !== undefined ? { text: String(e.text).slice(0, 80) } : {}),
@@ -898,12 +1034,18 @@ const A = {
       y: cy,
       locked: false
     };
+    const cd = D[c.type];
+    if (cd && cd.pre !== undefined) {
+      const parsed = splitIecTag(c.tag);
+      const basePre = parsed.prefix || cd.pre;
+      c.tag = (basePre + nextIecNum(basePre, -1)).slice(0, 8);
+    }
     state.els.push(c);
     state.sel = state.nid++;
     state.selW = -1;
     vib(10);
     sheet(); draw();
-    flash('✓ បានបិទភ្ជាប់ឧបករណ៍');
+    flash('✓ បានបិទភ្ជាប់ឧបករណ៍' + (c.tag ? '៖ -' + c.tag : ''));
   },
   delany() {
     if (state.sim) { flash('សូមបញ្ឈប់ការសាកល្បង (Stop) ជាមុនសិន'); return; }
@@ -971,6 +1113,12 @@ const A = {
     const e = state.els.find(a => a.id == state.sel); if (!e) return;
     push();
     const c = { ...e, pins: e.pins && [...e.pins], id: state.nid, x: e.x + 1, y: e.y + 1, locked: false };
+    const cd = D[c.type];
+    if (cd && cd.pre !== undefined) {
+      const parsed = splitIecTag(c.tag);
+      const basePre = parsed.prefix || cd.pre;
+      c.tag = (basePre + nextIecNum(basePre, -1)).slice(0, 8);
+    }
     state.els.push(c); state.sel = state.nid++; sheet(); draw();
   },
   front: () => reorder(true), back: () => reorder(false),
@@ -1087,12 +1235,14 @@ window.addEventListener('DOMContentLoaded', () => {
   const propCloseBtn = Q('#prop-close');
   if (propToggleBtn) {
     propToggleBtn.onclick = () => {
+      propToggleBtn.blur();
       propOpen = !propOpen;
       sheet();
     };
   }
   if (propPinBtn) {
     propPinBtn.onclick = () => {
+      propPinBtn.blur();
       propPinned = !propPinned;
       propPinBtn.classList.toggle('act', propPinned);
       if (propPinned) propOpen = true;
@@ -1101,6 +1251,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   if (propCloseBtn) {
     propCloseBtn.onclick = () => {
+      propCloseBtn.blur();
       propOpen = false;
       propPinned = false;
       if (propPinBtn) propPinBtn.classList.remove('act');
@@ -1329,7 +1480,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     const orderedKeys = [
       ...Object.keys(LIBRARY_ITEMS).filter(k => D[k]),
-      ...Object.keys(D).filter(k => !(k in LIBRARY_ITEMS))
+      ...Object.keys(D).filter(k => !(k in LIBRARY_ITEMS) && k !== 'olNC' && k !== 'olNO')
     ];
     gridEl.innerHTML = orderedKeys.map(t => {
       const d = D[t];

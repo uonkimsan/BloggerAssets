@@ -233,13 +233,29 @@ export function solve() {
     return { on: true, dir };
   };
 
-  // ៦. គណនាស្ថានភាពបូប៊ីន (Coil, Timer, Flasher, Latch) និងរ៉េឡេការពារបាត់ហ្វាស
+  // ៦. គណនាស្ថានភាពបូប៊ីន (Coil, Timer, Flasher, Latch), រ៉េឡេការពារបាត់ហ្វាស និងប្រេកគ័រ CB (Aux Contacts)
   const next = {};
   if (!state.latchPrev) state.latchPrev = {};
 
   state.els.forEach(e => {
     const d = D[e.type];
     if (!d || !e.tag) return;
+
+    // រ៉េឡេកម្ដៅ (Thermal Overload: ol3 / ic_overload...): ពេល Trip បញ្ជូនស្ថានភាពទៅជើងជំនួយ NO/NC (-F1)
+    if (e.type === 'ol3' || e.type.startsWith('ic_overload')) {
+      if (state.tripped.has(e.tag)) {
+        next[e.tag] = 1;
+      }
+      return;
+    }
+
+    // ប្រេកគ័រ/ឌីសង់ទ័រ (CB / MCB / MPCB / Isolator / FuseSwitch)៖ បញ្ជូនស្ថានភាព ON/OFF ទៅជើងជំនួយ NO/NC
+    if (d.k === 'P' && d.c && !e.type.startsWith('ol') && !e.type.startsWith('ic_overload') && e.type !== 'ic_phaseFailure') {
+      if (d.c(e, 0)) {
+        next[e.tag] = 1;
+      }
+      return;
+    }
 
     // រ៉េឡេការពារបាត់ហ្វាស (Phase Failure Relay): ពិនិត្យ 3 ជើងលើ (L1, L2, L3)
     if (e.type === 'ic_phaseFailure') {
@@ -352,7 +368,7 @@ export function stat(msg) {
   if (!s) return;
   if (msg) { s.textContent = msg; s.className = ''; return; }
   if (state.live && state.live.short) { s.textContent = '⚠ ឆ្លងភ្លើង! (Short Circuit)'; s.className = 'err'; return; }
-  if (state.sim) { s.textContent = '● កំពុងដំណើរការ — ចុចលើប៊ូតុង ឬកុងតាក់'; s.className = 'sim'; return; }
-  s.textContent = 'រួចរាល់ — អូសពីជើងមួយទៅជើងមួយ ដើម្បីតភ្ជាប់ខ្សែ';
+  if (state.sim) { s.textContent = '● កំពុងដំណើរការ'; s.className = 'sim'; return; }
+  //s.textContent = 'រួចរាល់ — អូសពីជើងមួយទៅជើងមួយ ដើម្បីតភ្ជាប់ខ្សែ';
   s.className = '';
 }
