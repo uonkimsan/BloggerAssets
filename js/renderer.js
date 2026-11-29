@@ -41,7 +41,12 @@ export function draw() {
   const col = k => {
     if (!state.live) return 'var(--off)';
     const n = [...state.live.nm(k)];
-    return n.length ? (n.length > 1 ? '#ef4444' : COL[n[0]]) : 'var(--off)';
+    if (!n.length) return 'var(--off)';
+    if (n.length === 1) return COL[n[0]];
+    if (n.length === 2 && n.includes('N') && n.includes('PE')) {
+      return (flow && flow.peBranch && flow.peBranch.has(k)) ? COL.PE : COL.N;
+    }
+    return '#ef4444';
   };
 
   // គូរខ្សែភ្លើងជា polyline ជាប់គ្នា ជាមួយគ្រាប់ស្វ៊ែអេឡិចត្រុងសេរីមូលរត់លើខ្សែ
@@ -52,7 +57,10 @@ export function draw() {
   buildPolylines(state.wires, termKeys).forEach(pl => {
     const d = polyPath(pl.pts, hops), sel = state.selW >= 0 && pl.idx.includes(state.selW);
     const fd = sel ? 0 : polyDir(flow, pl);
-    const wCol = sel ? '#f59e0b' : col(pl.pts[0][0] + ',' + pl.pts[0][1]);
+    const k0 = pl.pts[0][0] + ',' + pl.pts[0][1];
+    const k1 = pl.pts[pl.pts.length - 1][0] + ',' + pl.pts[pl.pts.length - 1][1];
+    const isPeSeg = flow && flow.peBranch && (flow.peBranch.has(k0) || flow.peBranch.has(k1));
+    const wCol = sel ? '#f59e0b' : (isPeSeg ? COL.PE : col(k0));
     if (sel) h += `<path d="${d}" style="fill:none;stroke:#f59e0b;stroke-width:7;opacity:.3;stroke-linecap:round;stroke-linejoin:round"/>`;
     h += `<path class="w" d="${d}" style="fill:none;stroke:${wCol};stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round"/>`;
     // គ្រាប់ស្វ៊ែអេឡិចត្រុងសេរីមូលរត់តាមខ្សែភ្លើង (Free Electron Spheres)
