@@ -114,14 +114,15 @@ export function draw() {
       const lockBadge = e.locked ? ' 🔒' : '';
       if (isVerticalPart) {
         const hasActuatorLeft = /btn|button|estop|emergency|roller|sw/i.test(e.type);
-        const tagGap = hasActuatorLeft ? 20 : 12;
-        const txX = e.x * G + minX - tagGap;
+        let anchorX = e.x * G + minX;
         let centerY = midY;
-        if (isVerticalPins) {
-          const r0 = rot(d.t[0][0], d.t[0][1], e.r);
-          const r1 = rot(d.t[d.t.length - 1][0], d.t[d.t.length - 1][1], e.r);
-          centerY = ((r0[1] + r1[1]) / 2) * G;
+        if (d.t.length >= 1) {
+          const rotPts = d.t.map(([px, py]) => rot(px, py, e.r));
+          anchorX = e.x * G + Math.min(...rotPts.map(p => p[0])) * G;
+          centerY = ((Math.min(...rotPts.map(p => p[1])) + Math.max(...rotPts.map(p => p[1]))) / 2) * G;
         }
+        const tagGap = hasActuatorLeft ? 27 : 20;
+        const txX = anchorX - tagGap;
         const txY = e.y * G + centerY;
         h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" transform="rotate(-90 ${txX} ${txY})">${label}${lockBadge}</text>`;
         if (timeStr) {
@@ -129,8 +130,15 @@ export function draw() {
           h += `<text x="${tmX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-tm" transform="rotate(-90 ${tmX} ${txY})">${timeStr}</text>`;
         }
       } else {
-        const txX = e.x * G + (minX + maxX) / 2;
-        const txY = e.y * G + minY - 10;
+        let centerX = (minX + maxX) / 2;
+        let anchorY = minY;
+        if (d.t.length >= 1) {
+          const rotPts = d.t.map(([px, py]) => rot(px, py, e.r));
+          centerX = ((Math.min(...rotPts.map(p => p[0])) + Math.max(...rotPts.map(p => p[0]))) / 2) * G;
+          anchorY = Math.min(...rotPts.map(p => p[1])) * G;
+        }
+        const txX = e.x * G + centerX;
+        const txY = e.y * G + anchorY - 12;
         h += `<text x="${txX}" y="${txY}" text-anchor="middle" class="tag-txt">${label}${lockBadge}</text>`;
         if (timeStr) {
           h += `<text x="${txX}" y="${txY - 11}" text-anchor="middle" class="tag-tm">${timeStr}</text>`;

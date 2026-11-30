@@ -257,6 +257,18 @@ export function solve() {
       return;
     }
 
+    // ប៊ូតុងចុច កុងតាក់បិទ/បើក និង Limit Switch (k === 'W')៖ បញ្ជូនស្ថានភាពពេលចុច ឬបិទទៅជើងជំនួយ NO/NC
+    if (d.k === 'W') {
+      const tpName = e.type.toLowerCase();
+      const isAct = (tpName.startsWith('btn') || tpName.startsWith('ic_button'))
+        ? state.pressed.has(e.id)
+        : state.tog.has(e.id);
+      if (isAct) {
+        next[e.tag] = 1;
+      }
+      return;
+    }
+
     // រ៉េឡេការពារបាត់ហ្វាស (Phase Failure Relay): ពិនិត្យ 3 ជើងលើ (L1, L2, L3)
     if (e.type === 'ic_phaseFailure') {
       const T = tp(e);
@@ -368,7 +380,7 @@ export function stat(msg) {
   if (!s) return;
   if (msg) { s.textContent = msg; s.className = ''; return; }
   if (state.live && state.live.short) { s.textContent = '⚠ ឆ្លងភ្លើង! (Short Circuit)'; s.className = 'err'; return; }
-  if (state.sim) { s.textContent = '● កំពុងដំណើរការ'; s.className = 'sim'; return; }
-  //s.textContent = 'រួចរាល់ — អូសពីជើងមួយទៅជើងមួយ ដើម្បីតភ្ជាប់ខ្សែ';
+  if (state.sim) { s.textContent = '● កំពុងដំណើរការ — ចុចលើប៊ូតុង ឬកុងតាក់'; s.className = 'sim'; return; }
+  s.textContent = 'រួចរាល់ — អូសពីជើងមួយទៅជើងមួយ ដើម្បីតភ្ជាប់ខ្សែ';
   s.className = '';
 }

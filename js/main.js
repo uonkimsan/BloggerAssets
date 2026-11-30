@@ -155,9 +155,6 @@ function nextIecNum(prefix, selfId) {
 }
 
 // ពិនិត្យមើលថាតើឈ្មោះ Tag ថ្មីជាន់ជាមួយឧបករណ៍ផ្សេងដែលមានរួចហើយឬអត់
-// ចំណាំ៖
-// - កុងតាក់ជំនួយ (k === 'A') និងព្រួញភ្ជាប់ (link) អាចប្រើឈ្មោះដូចបូប៊ីន/ឧបករណ៍មេបានជានិច្ច
-// - បូប៊ីន (k === 'C') អាចដាក់ឈ្មោះដូចកុងតាក់ទ័រកម្លាំង (k === 'T') បាន (ឧ. បូប៊ីន -KM1 បញ្ជាកុងតាក់ទ័រ -KM1)
 function findDuplicateTagEl(newTag, selfId) {
   const selfEl = state.els.find(el => el.id === selfId);
   const selfDef = selfEl ? D[selfEl.type] : null;
@@ -169,13 +166,12 @@ function findDuplicateTagEl(newTag, selfId) {
     if (el.id === selfId) return false;
     const od = D[el.type];
     if (!od || od.k === 'A' || od.link) return false;
-    // បូប៊ីន (C) និងកុងតាក់ទ័រកម្លាំង (T) គឺជាផ្នែកតែមួយរបស់ Contactor (ឧ. Coil -KM1 និង Power Contacts -KM1)
     if (selfDef && ((selfDef.k === 'C' && od.k === 'T') || (selfDef.k === 'T' && od.k === 'C'))) return false;
     return String(el.tag || '').trim().replace(/^-+/, '').toUpperCase() === clean;
   }) || null;
 }
 
-// បង្ហាញផ្ទាំងជូនដំណឹងពេលបញ្ចូលឈ្មោះ Tag ជាន់គ្នា (មិនអនុញ្ញាតឱ្យជាន់ឈ្មោះគ្នាឡើយ)
+// បង្ហាញផ្ទាំងជូនដំណឹងពេលបញ្ចូលឈ្មោះ Tag ជាន់គ្នា
 function warnDuplicateTag(targetEl, rawNewTag, dupEl, prevTag = '') {
   const clean = String(rawNewTag || '').trim().replace(/^-+/, '');
   const dispTag = '-' + clean;
@@ -184,7 +180,6 @@ function warnDuplicateTag(targetEl, rawNewTag, dupEl, prevTag = '') {
   const fallbackTag = autoTag || prevTag;
   const dupName = D[dupEl.type]?.nm || dupEl.type;
 
-  // ការពារកុំឱ្យឈ្មោះជាន់គ្នាភ្លាមៗ ទោះអ្នកប្រើចុចប៊ូតុងបិទ (Close) ក៏ដោយ
   targetEl.tag = fallbackTag;
   sheet();
   draw();
@@ -337,7 +332,6 @@ function reorder(front) {
   else return;
   sheet(); draw();
 }
-const layerBtns = '<button class="b" data-a="front">ខាងមុខ</button><button class="b" data-a="back">ខាងក្រោយ</button>';
 
 // ផ្ទាំង Properties ខាងស្តាំ (បើកលុះត្រាតែចុចប៊ូតុង Properties នៅជ្រុងលើខាងស្តាំ ឬខ្ទាស់ Pin)
 function sheet() {
@@ -347,44 +341,40 @@ function sheet() {
   refreshShell();
   if (!sh) return;
 
-  // ពេលកំពុង Simulation៖ បង្ហាញតែផ្ទាំងបញ្ជា Generator (AUTO / ON / OFF) បើចុចលើ Generator
+  // ពេលកំពុង Simulation៖ បង្ហាញផ្ទាំងបញ្ជា Generator ឬកុងតាក់ ៣ ទីតាំងនៅនឹងថ្កល់ខាងឆ្វេងរបារពង្រីក (− ⊡ +)
   if (state.sim) {
     if (propToggleBtn) propToggleBtn.classList.remove('has-sel');
-    const gen = state.els.find(a => a.id == state.genSel && a.type === 'ic_generator3ph');
+    const gen = state.els.find(a => a.id == state.genSel && (a.type === 'ic_generator3ph' || a.type === 'ic_switch3p0' || a.type === 'ic_switch3p'));
     sh.hidden = !gen;
     sh.classList.toggle('gen-float', !!gen);
     if (gen) {
-      const m = (state.genMode && state.genMode[gen.id]) || 'OFF';
-      const svg = Q('#cv');
-      const r = svg ? svg.getBoundingClientRect() : { left: 0, top: 0, width: 800, height: 600 };
-      const gx = r.left + (gen.x * G + 65 - state.v.x) * state.v.k;
-      const gy = r.top + (gen.y * G + 42 - state.v.y) * state.v.k;
-      sh.style.left = Math.min(window.innerWidth - 195, Math.max(10, gx)) + 'px';
-      sh.style.top = Math.min(window.innerHeight - 75, Math.max(45, gy)) + 'px';
-      sh.style.right = 'auto';
-      sh.style.bottom = 'auto';
-      sh.style.width = 'auto';
-      body.innerHTML = `<div class="gen-bar">` +
-        `<button type="button" class="gb ${m === 'AUTO' ? 'act' : ''}" data-gm="AUTO">AUTO</button>` +
-        `<button type="button" class="gb ${m === 'ON' ? 'act' : ''}" data-gm="ON">ON</button>` +
-        `<button type="button" class="gb ${m === 'OFF' ? 'act' : ''}" data-gm="OFF">OFF</button>` +
-        `</div>`;
-    } else {
-      sh.style.left = '';
-      sh.style.top = '';
-      sh.style.right = '';
-      sh.style.bottom = '';
-      sh.style.width = '';
+      if (gen.type === 'ic_generator3ph') {
+        const m = (state.genMode && state.genMode[gen.id]) || 'OFF';
+        body.innerHTML = `<div class="gen-bar">` +
+          `<button type="button" class="gb ${m === 'AUTO' ? 'act' : ''}" data-gm="AUTO">AUTO</button>` +
+          `<button type="button" class="gb ${m === 'ON' ? 'act' : ''}" data-gm="ON">ON</button>` +
+          `<button type="button" class="gb ${m === 'OFF' ? 'act' : ''}" data-gm="OFF">OFF</button>` +
+          `</div>`;
+      } else if (gen.type === 'ic_switch3p0') {
+        const p = (state.multiPos && state.multiPos[gen.id]) || 0;
+        body.innerHTML = `<div class="gen-bar">` +
+          `<button type="button" class="gb ${p === 0 ? 'act' : ''}" data-sw3="0">I</button>` +
+          `<button type="button" class="gb ${p === 1 ? 'act' : ''}" data-sw3="1">0</button>` +
+          `<button type="button" class="gb ${p === 2 ? 'act' : ''}" data-sw3="2">II</button>` +
+          `</div>`;
+      } else {
+        const p = (state.multiPos && state.multiPos[gen.id]) || 0;
+        body.innerHTML = `<div class="gen-bar">` +
+          `<button type="button" class="gb ${p === 0 ? 'act' : ''}" data-sw3="0">I</button>` +
+          `<button type="button" class="gb ${p === 1 ? 'act' : ''}" data-sw3="1">II</button>` +
+          `<button type="button" class="gb ${p === 2 ? 'act' : ''}" data-sw3="2">III</button>` +
+          `</div>`;
+      }
     }
     return;
   }
 
   sh.classList.remove('gen-float');
-  sh.style.left = '';
-  sh.style.top = '';
-  sh.style.right = '';
-  sh.style.bottom = '';
-  sh.style.width = '';
 
   const e = state.els.find(a => a.id == state.sel);
   const hasSelection = !!(e || state.selW >= 0);
@@ -419,11 +409,7 @@ function sheet() {
       renderTagSearchBox() +
       `<div class="prop-card">
         <div class="prop-sec-lbl">ខ្សែភ្លើង (Wire Segment #${state.selW + 1})</div>
-        <div style="font-size:12px;color:var(--muted)">គ្រប់គ្រងស្រទាប់ និងការលុបខ្សែភ្លើងដែលបានជ្រើសរើស។</div>
-        <div class="prop-actions">
-          ${layerBtns}
-          <button class="b del" data-a="delw" style="grid-column:span 2">🗑 លុបខ្សែភ្លើង</button>
-        </div>
+        <div style="font-size:12px;color:var(--muted)">អាចចុចលុបខ្សែភ្លើងនៅលើរបារឧបករណ៍ខាងលើ ឬចុច Del។</div>
       </div>`;
     bindTagSearchBox();
     return;
@@ -458,15 +444,6 @@ function sheet() {
         <div class="prop-grid2">
           <div class="prop-field"><span>ទំហំ (px)</span><input id="txt-size" type="number" min="0" max="120" step="1" value="${curSize}"></div>
           <div class="prop-field"><span>ពណ៌អក្សរ</span><input id="txt-col" type="color" value="${esc(curCol)}" style="height:33px;padding:2px"></div>
-        </div>
-      </div>` +
-      `<div class="prop-card">
-        <div class="prop-sec-lbl">សកម្មភាព (Actions)</div>
-        <div class="prop-actions">
-          ${layerBtns}
-          <button class="b" data-a="lock">${e.locked ? '🔓 ដោះសោ' : '🔒 ចាក់សោ'}</button>
-          <button class="b" data-a="dup">⧉ ចម្លង</button>
-          <button class="b del" data-a="del" style="grid-column:span 2">🗑 លុប</button>
         </div>
       </div>`;
 
@@ -624,18 +601,6 @@ function sheet() {
       </div>`;
   }
 
-  html +=
-    `<div class="prop-card">
-      <div class="prop-sec-lbl">សកម្មភាព (Actions)</div>
-      <div class="prop-actions">
-        ${layerBtns}
-        <button class="b" data-a="lock">${e.locked ? '🔓 ដោះសោ' : '🔒 ចាក់សោ'}</button>
-        <button class="b" data-a="rot" ${e.locked ? 'disabled' : ''}>↻ បង្វិល</button>
-        <button class="b" data-a="dup">⧉ ចម្លង</button>
-        <button class="b del" data-a="del">🗑 លុប</button>
-      </div>
-    </div>`;
-
   body.innerHTML = html;
   bindTagSearchBox();
 
@@ -767,7 +732,7 @@ function sheet() {
   bindPins(e, d);
 }
 
-// ប្រអប់ស្វែងរក Tag នៅផ្នែកខាងលើនៃផ្ទាំង Properties (ដូច Eduvolt: Search tag e.g. KM1, X1:2)
+// ប្រអប់ស្វែងរក Tag នៅផ្នែកខាងលើនៃផ្ទាំង Properties
 function renderTagSearchBox() {
   const q = tagSearchQuery.trim().toLowerCase();
   let resHtml = '';
@@ -850,7 +815,6 @@ function bindPins(e, d) {
 
 function panel(m) {
   ['#lib', '#menu'].forEach(s => { const el = Q(s); if (el) el.hidden = s != '#' + m; });
-  // បើកផ្ទាំងស្រមោល #bd តែពេលបើកម៉ឺនុយ (#menu) ប៉ុណ្ណោះ — ពេលបើកបណ្ណាល័យ (#lib) ទុកឱ្យចុចអូសឧបករណ៍លើប្លង់បានដោយសេរី!
   const bd = Q('#bd');
   if (bd) bd.hidden = m !== 'menu';
   const libBtn = Q('#libbtn');
@@ -1486,9 +1450,10 @@ window.addEventListener('DOMContentLoaded', () => {
           state.tripped.has(e.tag) ? state.tripped.delete(e.tag) : state.tripped.add(e.tag); vib(); tick(); return;
         }
         if (tpName === 'ic_switch3p' || tpName === 'ic_switch3p0') {
+          state.genSel = (state.genSel === e.id) ? null : e.id;
           state.multiPos = state.multiPos || {};
-          state.multiPos[e.id] = ((state.multiPos[e.id] || 0) + 1) % 3;
-          vib(); tick(); return;
+          if (state.multiPos[e.id] === undefined) state.multiPos[e.id] = 0;
+          vib(); tick(); sheet(); return;
         }
         if (tpName.startsWith('btn') || tpName.startsWith('ic_button')) {
           state.pressed.add(e.id); vib(); tick(); return;
@@ -1503,6 +1468,11 @@ window.addEventListener('DOMContentLoaded', () => {
           tick();
           return;
         }
+      }
+      if (state.genSel != null) {
+        state.genSel = null;
+        sheet();
+        draw();
       }
       state.mode = pan(); return;
     }
@@ -1540,7 +1510,6 @@ window.addEventListener('DOMContentLoaded', () => {
     if (state.mode.k == 'pan') {
       state.v.x = state.mode.ox - (ev.clientX - state.mode.x) / state.v.k;
       state.v.y = state.mode.oy - (ev.clientY - state.mode.y) / state.v.k;
-      if (state.sim && state.genSel != null) sheet();
     }
     else if (state.mode.k == 'drag') {
       if (state.mode.e.locked) return;
@@ -1729,6 +1698,12 @@ window.addEventListener('DOMContentLoaded', () => {
     if (gm && state.sim && state.genSel != null) {
       state.genMode = state.genMode || {};
       state.genMode[state.genSel] = gm.dataset.gm;
+      vib(); tick(); sheet(); return;
+    }
+    const sw3 = ev.target.closest('[data-sw3]');
+    if (sw3 && state.sim && state.genSel != null) {
+      state.multiPos = state.multiPos || {};
+      state.multiPos[state.genSel] = Number(sw3.dataset.sw3);
       vib(); tick(); sheet(); return;
     }
     const t = ev.target.closest('[data-a],[data-add],[data-o],[data-x],[data-ex]');

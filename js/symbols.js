@@ -179,10 +179,10 @@ function guessPrefix(name, k) {
   if (k === 'C') {
     if (n.includes('delay') || n.includes('flasher')) return 'KT';
     if (n.includes('solenoid')) return 'YV';
-    return 'KM';
+    return 'K';
   }
   if (k === 'T') return 'KM';
-  if (k === 'A') return n.includes('delay') ? 'KT' : 'KM';
+  if (k === 'A') return n.includes('delay') ? 'KT' : 'K';
   if (k === 'W') {
     if (n.startsWith('button') || n.startsWith('emergency')) return 'SB';
     if (n.startsWith('roller')) return 'SQ';
@@ -316,9 +316,13 @@ export function applyIcons(D, G, COL) {
     const rawContacts = Array.isArray(ic.cp) ? ic.cp : [];
     const pPairs = isPhaseFail
       ? [[3, 4], [3, 5]]
-      : rawContacts.length
-        ? rawContacts.map(c => [c[0], c[1]])
-        : (t.length === 2 && !isCoilOrLoad && !isSource && !isArrow ? [[0, 1]] : []);
+      : name === 'switch3p0'
+        ? [[0, 1], [0, 2]]
+        : name === 'switch3p'
+          ? [[0, 1], [0, 2], [0, 3]]
+          : rawContacts.length
+            ? rawContacts.map(c => [c[0], c[1]])
+            : (t.length === 2 && !isCoilOrLoad && !isSource && !isArrow ? [[0, 1]] : []);
 
     const isActuated = e => {
       if (isPhaseFail) return !!state.out[e.tag];
@@ -340,6 +344,14 @@ export function applyIcons(D, G, COL) {
     } else if (is3Pos) {
       condFn = (e, pairIdx = 0) => {
         const pos = state.multiPos?.[e.id] || 0;
+        if (name === 'switch3p0') {
+          // លំនាំដើម pos 0 (មិនទាន់ដំណើរការ ឬ 0) = កណ្តាល NC 1-2 (pairIdx 0) ភ្ជាប់ជាប់
+          // pos 1 (I) = ផ្តាច់ទាំងអស់ (គ្មានភ្លើង)
+          // pos 2 (II) = ភ្ជាប់ NO 1-3 (pairIdx 1)
+          if (pos === 0) return pairIdx === 0;
+          if (pos === 2) return pairIdx === 1;
+          return false;
+        }
         return pos === pairIdx;
       };
     } else if (rawContacts.length > 0) {
@@ -417,7 +429,9 @@ export function applyIcons(D, G, COL) {
         }
         let f = 0;
         if (is3Pos) {
-          f = (state.multiPos?.[e.id] || 0) % (ic.fr.length || 1);
+          const pos = state.multiPos?.[e.id] || 0;
+          // 0 -> ស៊ុមទី 0 (កណ្តាល NC 1-2), 1 (I) -> ស៊ុមទី 1 (ផ្តាច់), 2 (II) -> ស៊ុមទី 2 (ភ្ជាប់ 1-3)
+          f = pos % (ic.fr.length || 1);
         } else if (name === 'generator3ph') {
           f = s.on ? 1 : 0;
         } else if (isPhaseFail) {
