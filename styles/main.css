@@ -170,19 +170,63 @@ user-select: none;
 pointer-events: none;
 }
 
-/* ប៊ូតុងពង្រីក/ពង្រួម (−, ⊡, +) នៅជ្រុងខាងក្រោមស្តាំ */
-#zm {
-position: absolute; bottom: 10px; right: 10px; display: flex; flex-direction: row;
-background: var(--panel); border: 1px solid var(--grid); border-radius: 8px;
-box-shadow: 0 2px 8px #0002; overflow: hidden; z-index: 20;
+/* របារពង្រីកបង្រួម (#zm) និងផ្ទាំងប៊ូតុងបញ្ជាកុងតាក់ ៣ ទីតាំង / ម៉ាស៊ីនភ្លើង (#sheet.gen-float) */
+#zm, #sheet.gen-float {
+position: absolute !important;
+bottom: 10px !important;
+top: auto !important;
+left: auto !important;
+height: auto !important;
+width: auto !important;
+max-height: none !important;
+padding: 0 !important;
+display: inline-flex !important;
+flex-direction: row !important;
+align-items: center !important;
+background: var(--panel) !important;
+border: 1px solid var(--grid) !important;
+border-radius: 10px !important;
+overflow: hidden !important;
+box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
+z-index: 24 !important;
 }
-#zm button {
-width: 38px; height: 38px; border: 0; border-right: 1px solid var(--grid);
-background: none; font-size: 20px; font-weight: 700; cursor: pointer;
-display: flex; align-items: center; justify-content: center;
+#zm { right: 10px !important; }
+#sheet.gen-float { right: 124px !important; }
+#sheet.gen-float .prop-hdr { display: none !important; }
+#sheet.gen-float #sh-body { padding: 0 !important; overflow: visible !important; }
+
+#zm button, .gen-bar .gb {
+height: 36px;
+min-width: 36px;
+padding: 0 11px;
+border: 0;
+border-radius: 0;
+background: transparent;
+color: var(--ink);
+font-size: 13px;
+font-weight: 700;
+cursor: pointer;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+transition: background 0.15s, color 0.15s;
 }
-#zm button:last-child { border-right: 0; }
-#zm button:active { background: var(--bg); }
+#zm button { font-size: 18px; padding: 0; }
+#zm button + button, .gen-bar .gb + .gb {
+border-left: 1px solid var(--grid);
+}
+#zm button:hover, .gen-bar .gb:hover {
+background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.gen-bar {
+display: inline-flex;
+align-items: center;
+gap: 0;
+}
+.gen-bar .gb.act {
+background: #10b981;
+color: #ffffff;
+}
 
 /* របារស្ថានភាព និងសម្គាល់ពណ៌ហ្វាស */
 #st {
@@ -349,13 +393,17 @@ letter-spacing: 0.4px;
 }
 .prop-grid2 {
 display: grid;
-grid-template-columns: 1fr 1fr;
+grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 gap: 8px;
+}
+.prop-grid2 > * {
+min-width: 0;
 }
 .prop-field {
 display: flex;
 flex-direction: column;
 gap: 4px;
+min-width: 0;
 }
 .prop-field span {
 font-size: 11px;
@@ -364,6 +412,30 @@ color: var(--muted);
 .prop-field input,
 .prop-field select {
 width: 100%;
+min-width: 0;
+max-width: 100%;
+box-sizing: border-box;
+padding: 6px 8px;
+border-radius: 6px;
+border: 1px solid var(--grid);
+background: var(--panel);
+color: var(--ink);
+font-size: 13px;
+}
+.prop-field {
+display: flex;
+flex-direction: column;
+gap: 4px;
+min-width: 0;
+}
+.prop-field span {
+font-size: 11px;
+color: var(--muted);
+}
+.prop-field input,
+.prop-field select {
+width: 100%;
+min-width: 0;
 padding: 6px 8px;
 border-radius: 6px;
 border: 1px solid var(--grid);
@@ -382,29 +454,83 @@ padding: 7px 8px;
 font-size: 12px;
 }
 
-/* ប៊ូតុងបញ្ជាម៉ាស៊ីនភ្លើង AUTO / ON / OFF អណ្ដែតក្នុង Canvas */
-#sheet.gen-float {
-right: auto;
-bottom: auto;
-width: auto;
-padding: 0;
+/* ==========================================================================
+ស្លាកសម្គាល់ IEC 81346 (Prefix + # + Apply & Chips)
+========================================================================== */
+.iec-tag-row {
+display: flex;
+align-items: flex-end;
+gap: 6px;
+width: 100%;
+}
+.iec-tag-row > .prop-field:nth-child(1) {
+flex: 1 1 0;
+min-width: 0;
+}
+.iec-tag-row > .prop-field:nth-child(2) {
+flex: 0 0 72px;
+min-width: 0;
+}
+.iec-tag-row > button {
+flex: 0 0 auto;
+white-space: nowrap;
+}
+.iec-tag-row .prop-field,
+.iec-tag-row input {
+min-width: 0;
+width: 100%;
+box-sizing: border-box;
+}
+.iec-acc-hdr {
+display: flex;
+align-items: center;
+justify-content: space-between;
+width: 100%;
 background: transparent;
 border: 0;
-box-shadow: none;
-border-radius: 0;
-pointer-events: auto;
+padding: 2px 0;
+color: var(--ink);
+font-size: 12px;
+font-weight: 700;
+cursor: pointer;
 }
-#sheet.gen-float .prop-hdr { display: none; }
-#sheet.gen-float #sh-body { padding: 0; overflow: visible; }
-.gen-bar { display: inline-flex; gap: 4px; align-items: center; }
-.gb {
-min-width: 52px; height: 30px; padding: 0 10px;
-border: 1px solid var(--grid); border-radius: 6px;
-background: var(--panel); color: var(--ink);
-font-weight: 700; font-size: 11px; cursor: pointer;
-box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+.iec-groups {
+display: flex;
+flex-direction: column;
+gap: 8px;
+max-height: 100%;
+overflow-y: hidden;
+padding-top: 4px;
 }
-.gb.act { background: var(--on); border-color: var(--on); color: #fff; }
+.iec-groups[hidden] { display: none; }
+.iec-grp-title {
+font-size: 10px;
+font-weight: 700;
+color: var(--muted);
+margin-bottom: 4px;
+}
+.iec-chips {
+display: flex;
+flex-wrap: wrap;
+gap: 4px;
+}
+.iec-chip {
+padding: 3px 7px;
+border-radius: 5px;
+border: 1px solid var(--grid);
+background: var(--panel);
+color: var(--ink);
+font-size: 11px;
+font-weight: 700;
+cursor: pointer;
+}
+.iec-chip:hover,
+.iec-chip.act {
+background: color-mix(in srgb, var(--accent) 22%, transparent);
+border-color: var(--accent);
+color: var(--accent);
+box-shadow: 0 0 0 1px var(--accent);
+}
 
 /* ==========================================================================
 ផ្ទាំងម៉ឺនុយ និងបណ្ណាល័យឧបករណ៍ (Left Sidebars)
@@ -415,8 +541,8 @@ z-index: 35; background: var(--panel); box-shadow: 4px 0 20px #0005;
 display: flex; flex-direction: column;
 }
 #lib {
-top: 48px;
-z-index: 18;
+top: 75px;
+z-index: 22;
 border-right: 1px solid var(--grid);
 }
 @media (min-width: 900px) {
@@ -426,7 +552,6 @@ bottom: 26px;
 }
 }
 #bd { position: fixed; inset: 0; background: #0006; z-index: 21; backdrop-filter: blur(1px); }
-#lib {top: 75px;z-index: 22;border-right: 1px solid var(--grid);}
 .mh {
 background: linear-gradient(135deg, #059669, #0284c7); color: #fff;
 padding: calc(env(safe-area-inset-top, 0px) + 20px) 16px 16px;
@@ -550,12 +675,6 @@ svg .tag-tm { fill: var(--lamp); font: 700 8.5px 'JetBrains Mono', 'Consolas', m
 body.hide-tags #cv text.tag-txt,
 body.hide-tags #cv text.tm-pin {
 display: none !important;
-}
-.iec-chip.act {
-background: color-mix(in srgb, var(--accent) 22%, transparent);
-border-color: var(--accent);
-color: var(--accent);
-box-shadow: 0 0 0 1px var(--accent);
 }
 
 /* ==========================================================================
