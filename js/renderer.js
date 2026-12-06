@@ -16,16 +16,32 @@ export function draw() {
   const H = (r.height || 600) / state.v.k;
   svg.setAttribute('viewBox', `${state.v.x} ${state.v.y} ${W} ${H}`);
 
+  // ក្រឡាចត្រង្គ 4×4 ដូច Simurelay៖ ក្រឡាធំមួយ = 4×4 ក្រឡាតូច (G = 30px, ក្រឡាធំ = 120px, 2 ក្រឡាធំ = 8 កូនក្រឡាតូច)
+  const M = 4 * G, showMinor = state.v.k >= 0.4;
+  let gridPattern;
+  if (state.opt.grid == 'dots') {
+    let dots = '';
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      if (!showMinor && (i || j)) continue;
+      dots += `<circle cx="${i * G}" cy="${j * G}" r="${i || j ? 1.2 : 2.2}"/>`;
+    }
+    gridPattern = `<g style="fill:var(--grid);stroke:none">${dots}</g>`;
+  } else {
+    const minorD = [1, 2, 3].map(i => `M${i * G} 0V${M}M0 ${i * G}H${M}`).join('');
+    gridPattern = (showMinor ? `<path d="${minorD}" style="fill:none;stroke:var(--grid);stroke-width:0.9;opacity:.55"/>` : '') +
+                  `<path d="M0 0H${M}M0 ${M}H${M}M0 0V${M}M${M} 0V${M}" style="fill:none;stroke:var(--grid);stroke-width:1.4"/>`;
+  }
+
   // គូរចំណុចក្រឡាចត្រង្គ (Grid) និង Filter ពន្លឺសម្រាប់គ្រាប់ស្វ៊ែអេឡិចត្រុង
   let h = `<defs>` +
-          `<pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse">${state.opt.grid == 'dots' ? '<circle cx="0" cy="0" r="1.2" style="fill:var(--grid);stroke:none"/>' : '<path d="M20 0H0V20" style="fill:none;stroke:var(--grid);stroke-width:1"/>'}</pattern>` +
-          `<filter id="eglow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
+          `<pattern id="g" width="${M}" height="${M}" patternUnits="userSpaceOnUse">${gridPattern}</pattern>` +
+          `<filter id="eglow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>` +
           `</defs>` +
           (state.opt.grid && state.opt.grid != 'none' ? `<rect x="${state.v.x}" y="${state.v.y}" width="${W}" height="${H}" style="fill:url(#g);stroke:none"/>` : '');
 
   // បន្ទាត់ណែនាំតម្រឹមពេលអូសឧបករណ៍
   (state.guides || []).forEach(g => {
-    const st = g.hit ? 'stroke:#0ea5e9;stroke-width:1.4;opacity:.9' : 'stroke:#7dd3fc;stroke-width:1;stroke-dasharray:5 4;opacity:.65';
+    const st = g.hit ? 'stroke:#0ea5e9;stroke-width:2;opacity:.9' : 'stroke:#7dd3fc;stroke-width:1.5;stroke-dasharray:8 6;opacity:.65';
     h += g.k == 'v' ? `<line x1="${g.v * G}" y1="${state.v.y}" x2="${g.v * G}" y2="${state.v.y + H}" style="${st}"/>`
                     : `<line x1="${state.v.x}" y1="${g.v * G}" x2="${state.v.x + W}" y2="${g.v * G}" style="${st}"/>`;
   });
@@ -52,7 +68,7 @@ export function draw() {
   // គូរខ្សែភ្លើងជា polyline ជាប់គ្នា ជាមួយគ្រាប់ស្វ៊ែអេឡិចត្រុងសេរីមូលរត់លើខ្សែ
   const termKeys = new Set(state.els.flatMap(tp).map(p => p[0] + ',' + p[1]));
   const flow = (state.sim && state.live && state.opt.flow !== false) ? computeFlow(state, D, tp) : null;
-  const electronPhase = ((state.flowT || 0) * 32) % 18;
+  const electronPhase = ((state.flowT || 0) * 64) % 36;
   const hops = makeHops(state.wires, termKeys);
   buildPolylines(state.wires, termKeys).forEach(pl => {
     const d = polyPath(pl.pts, hops), sel = state.selW >= 0 && pl.idx.includes(state.selW);
@@ -61,20 +77,21 @@ export function draw() {
     const k1 = pl.pts[pl.pts.length - 1][0] + ',' + pl.pts[pl.pts.length - 1][1];
     const isPeSeg = flow && flow.peBranch && (flow.peBranch.has(k0) || flow.peBranch.has(k1));
     const wCol = sel ? '#f59e0b' : (isPeSeg ? COL.PE : col(k0));
-    if (sel) h += `<path d="${d}" style="fill:none;stroke:#f59e0b;stroke-width:7;opacity:.3;stroke-linecap:round;stroke-linejoin:round"/>`;
-    h += `<path class="w" d="${d}" style="fill:none;stroke:${wCol};stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round"/>`;
+    if (sel) h += `<path d="${d}" style="fill:none;stroke:#f59e0b;stroke-width:12;opacity:.3;stroke-linecap:round;stroke-linejoin:round"/>`;
+    h += `<path class="w" d="${d}" style="fill:none;stroke:${wCol};stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round"/>`;
     // គ្រាប់ស្វ៊ែអេឡិចត្រុងសេរីមូលរត់តាមខ្សែភ្លើង (Free Electron Spheres)
     if (fd) {
       const off = (fd > 0 ? -electronPhase : electronPhase).toFixed(2);
-      h += `<path d="${d}" style="fill:none;stroke:#fef08a;stroke-width:5.4;opacity:0.38;stroke-linecap:round;stroke-dasharray:0.1 17.9;stroke-dashoffset:${off};pointer-events:none"/>`;
-      h += `<path d="${d}" style="fill:none;stroke:#ffffff;stroke-width:2.6;stroke-linecap:round;stroke-dasharray:0.1 17.9;stroke-dashoffset:${off};pointer-events:none"/>`;
+      h += `<path d="${d}" style="fill:none;stroke:#fef08a;stroke-width:10;opacity:0.42;stroke-linecap:round;stroke-dasharray:0.1 35.9;stroke-dashoffset:${off};pointer-events:none"/>`;
+      h += `<path d="${d}" style="fill:none;stroke:#ffffff;stroke-width:5;stroke-linecap:round;stroke-dasharray:0.1 35.9;stroke-dashoffset:${off};pointer-events:none"/>`;
     }
   });
-  Object.keys(deg).forEach(k => { if (deg[k] > 2) { const [x, y] = k.split(','); h += `<circle class="dot" cx="${x * G}" cy="${y * G}" r="2.2" style="fill:${col(k)}"/>`; } });
+  Object.keys(deg).forEach(k => { if (deg[k] > 2) { const [x, y] = k.split(','); h += `<circle class="dot" cx="${x * G}" cy="${y * G}" r="4.8" style="fill:${col(k)}"/>`; } });
 
   // គូរឧបករណ៍នីមួយៗ ឈ្មោះសម្គាល់ (Tag) និងលេខជើង (Pins)
   state.els.forEach(e => {
     const d = D[e.type];
+    if (!d) return;
     const res = (state.sim && state.live && d.ld) ? state.live.en(e) : false;
     const st = {
       on: !!(res && res.on && !state.live.short),
@@ -88,7 +105,7 @@ export function draw() {
 
     if (state.sel == e.id) {
       const [b0, b1, b2, b3] = d.bb;
-      h += `<g transform="translate(${e.x * G} ${e.y * G}) rotate(${e.r * 90})"><rect x="${b0 - 3}" y="${b1 - 3}" width="${b2 - b0 + 6}" height="${b3 - b1 + 6}" rx="4" class="sel-box"/></g>`;
+      h += `<g transform="translate(${e.x * G} ${e.y * G}) rotate(${e.r * 90})"><rect x="${b0 - 6}" y="${b1 - 6}" width="${b2 - b0 + 12}" height="${b3 - b1 + 12}" rx="8" class="sel-box"/></g>`;
     }
 
     h += `<g transform="translate(${e.x * G} ${e.y * G}) rotate(${e.r * 90})" class="${state.sel == e.id ? 'sel' : ''}">${d.d(e, st)}</g>`;
@@ -112,22 +129,30 @@ export function draw() {
       const isVerticalPins = d.t.length >= 2 && Math.abs(d.t[0][0] - d.t[d.t.length - 1][0]) < 0.01 && Math.abs(d.t[0][1] - d.t[d.t.length - 1][1]) > 0.5;
       const isVerticalPart = isVerticalPins ? (e.r % 2 === 0) : (e.r % 2 === 1 || d.t.length >= 3 || e.type.startsWith('mot'));
       const lockBadge = e.locked ? ' 🔒' : '';
+      const tSize = Math.min(72, Math.max(8, Number(e.tagSize ?? 18)));
+      const tFont = e.tagFont ? `font-family:${esc(e.tagFont)};` : '';
+      const tCol = e.tagColor ? `fill:${esc(e.tagColor)};` : '';
+      const tagStyle = `font-size:${tSize}px;${tFont}${tCol}`;
       if (isVerticalPart) {
         const hasActuatorLeft = /btn|button|estop|emergency|roller|sw/i.test(e.type);
         let anchorX = e.x * G + minX;
         let centerY = midY;
         if (d.t.length >= 1) {
           const rotPts = d.t.map(([px, py]) => rot(px, py, e.r));
+          const pMinY = Math.min(...rotPts.map(p => p[1])) * G;
+          const pMaxY = Math.max(...rotPts.map(p => p[1])) * G;
           anchorX = e.x * G + Math.min(...rotPts.map(p => p[0])) * G;
-          centerY = ((Math.min(...rotPts.map(p => p[1])) + Math.max(...rotPts.map(p => p[1]))) / 2) * G;
+          if (Math.abs(pMaxY - pMinY) > 1) {
+            centerY = (pMinY + pMaxY) / 2;
+          }
         }
-        const tagGap = hasActuatorLeft ? 27 : 20;
+        const tagGap = hasActuatorLeft ? 73 : 68; // បង្កើនគម្លាតអក្សរ Prefix Tag Name ឱ្យឃ្លាតពីដៃចុច ឬកង់រមៀលខាងឆ្វេង (70px សម្រាប់ប៊ូតុង/កុងតាក់, 46px សម្រាប់ឧបករណ៍ទូទៅ)
         const txX = anchorX - tagGap;
         const txY = e.y * G + centerY;
-        h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" transform="rotate(-90 ${txX} ${txY})">${label}${lockBadge}</text>`;
+        h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" style="font-size:18px" transform="rotate(-90 ${txX} ${txY})">${label}${lockBadge}</text>`;
         if (timeStr) {
-          const tmX = txX - 11;
-          h += `<text x="${tmX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-tm" transform="rotate(-90 ${tmX} ${txY})">${timeStr}</text>`;
+          const tmX = txX - 20;
+          h += `<text x="${tmX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-tm" style="font-size:16px" transform="rotate(-90 ${tmX} ${txY})">${timeStr}</text>`;
         }
       } else {
         let centerX = (minX + maxX) / 2;
@@ -138,30 +163,34 @@ export function draw() {
           anchorY = Math.min(...rotPts.map(p => p[1])) * G;
         }
         const txX = e.x * G + centerX;
-        const txY = e.y * G + anchorY - 12;
-        h += `<text x="${txX}" y="${txY}" text-anchor="middle" class="tag-txt">${label}${lockBadge}</text>`;
+        const txY = e.y * G + anchorY - 22;
+        h += `<text x="${txX}" y="${txY}" text-anchor="middle" class="tag-txt" style="font-size:18px">${label}${lockBadge}</text>`;
         if (timeStr) {
-          h += `<text x="${txX}" y="${txY - 11}" text-anchor="middle" class="tag-tm">${timeStr}</text>`;
+          h += `<text x="${txX}" y="${txY - 20}" text-anchor="middle" class="tag-tm" style="font-size:16px">${timeStr}</text>`;
         }
       }
     } else if (e.locked && !D[e.type]?.isText) {
-      h += `<text x="${e.x * G + 12}" y="${e.y * G + 10}" style="font-size:9px">🔒</text>`;
+      h += `<text x="${e.x * G + 24}" y="${e.y * G + 20}" style="font-size:16px">🔒</text>`;
     }
 
     tp(e).forEach(([a, b], idx) => {
-      if (!state.sim) h += `<circle class="tm" cx="${a * G}" cy="${b * G}" r="2.5"/>`;
+      if (!state.sim) h += `<rect class="tm" x="${a * G - 4}" y="${b * G - 4}" width="8" height="8" rx="1"/>`;
       const pn = pinOf(e, idx);
       if (state.opt.pins && pn) {
-        const isPowerPart = d.k === 'P' || d.k === 'T' || d.k === 'M';
-        if (isPowerPart) {
-          // សៀគ្វីអានុភាព & ឧបករណ៍ការពារ (ហ្វុយស៊ីប ឌីសង់ទ័រ កុងតាក់ទ័រ ម៉ូទ័រ)៖ លេខជើងនៅខាងឆ្វេងបន្ទាត់
-          const cy = e.y * G;
-          const dy = b * G < cy - 2 ? 9 : (b * G > cy + 2 ? -5 : -3);
-          h += `<text x="${a * G - 5}" y="${b * G + dy}" text-anchor="end" class="tm-pin">${esc(pn)}</text>`;
+        if (d.k === 'S') {
+          if (e.r === 3) {
+            h += `<text x="${a * G}" y="${b * G - 14}" text-anchor="middle" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
+          } else {
+            h += `<text x="${a * G + 10}" y="${b * G}" text-anchor="start" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
+          }
+        } else if (d.k === 'P' || d.k === 'T' || d.k === 'M') {
+          if (e.r === 1 || e.r === 3) {
+            h += `<text x="${a * G}" y="${b * G - 14}" text-anchor="middle" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
+          } else {
+            h += `<text x="${a * G - 10}" y="${b * G}" text-anchor="end" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
+          }
         } else {
-          // សៀគ្វីបញ្ជា (កុងតាក់ ប៊ូតុង ជំនួយ បូប៊ីន អំពូល...)៖ រក្សាទុកនៅខាងស្តាំដូចដើម
-          const pxPos = (e.type === 'ic_generator3ph' && pn === 'C1') ? (a * G - 18) : (a * G + 5);
-          h += `<text x="${pxPos}" y="${b * G - 3}" class="tm-pin">${esc(pn)}</text>`;
+          h += `<text x="${a * G + 10}" y="${b * G}" text-anchor="start" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
         }
       }
     });
@@ -172,21 +201,21 @@ export function draw() {
     const [x1, y1] = state.mode.a, [x2, y2] = state.mode.c;
     const isSnapped = termKeys.has(x2 + ',' + y2) || deg[x2 + ',' + y2] > 0;
     const snapCol = isSnapped ? '#10b981' : 'var(--accent)';
-    h += `<path d="M${x1 * G} ${y1 * G}L${x2 * G} ${y2 * G}" style="stroke:${snapCol};stroke-width:2.5;stroke-dasharray:5 3"/>` +
-         `<circle cx="${x2 * G}" cy="${y2 * G}" r="${isSnapped ? 6 : 7}" style="fill:${isSnapped ? '#10b98133' : 'none'};stroke:${snapCol};stroke-width:2"/>`;
+    h += `<path d="M${x1 * G} ${y1 * G}L${x2 * G} ${y2 * G}" style="stroke:${snapCol};stroke-width:4;stroke-dasharray:10 6"/>` +
+         `<circle cx="${x2 * G}" cy="${y2 * G}" r="${isSnapped ? 11 : 13}" style="fill:${isSnapped ? '#10b98133' : 'none'};stroke:${snapCol};stroke-width:3.5"/>`;
   }
 
   // របៀបគូរខ្សែ
   if (state.wireMode && !state.sim) {
     const c = state.wp ? '#22c55e' : '#f59e0b';
-    state.els.forEach(e => tp(e).forEach(([a, b]) => { h += `<circle cx="${a * G}" cy="${b * G}" r="6.5" style="fill:none;stroke:${c};stroke-width:1.6"/>`; }));
+    state.els.forEach(e => tp(e).forEach(([a, b]) => { h += `<circle cx="${a * G}" cy="${b * G}" r="12" style="fill:none;stroke:${c};stroke-width:3"/>`; }));
     const base = state.wp || (state.mode && state.mode.k == 'wm' && state.mode.down ? [state.mode.down] : null);
     if (base) {
       const path = state.wcur ? [...base, state.wcur] : base;
       let d = `M${path[0][0] * G} ${path[0][1] * G}`;
       for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i]; if (a[0] != b[0] && a[1] != b[1]) d += `L${b[0] * G} ${a[1] * G}`; d += `L${b[0] * G} ${b[1] * G}`; }
-      h += `<path d="${d}" style="fill:none;stroke:var(--accent);stroke-width:2.5;stroke-dasharray:5 3"/>`;
-      path.forEach(p => { h += `<circle cx="${p[0] * G}" cy="${p[1] * G}" r="4" style="fill:var(--accent);stroke:none"/>`; });
+      h += `<path d="${d}" style="fill:none;stroke:var(--accent);stroke-width:4;stroke-dasharray:10 6"/>`;
+      path.forEach(p => { h += `<circle cx="${p[0] * G}" cy="${p[1] * G}" r="7" style="fill:var(--accent);stroke:none"/>`; });
     }
   }
 
@@ -259,7 +288,7 @@ export function fixWires() {
 export function fitScreen() {
   const svg = Q('#cv');
   if (!state.els.length) {
-    state.v = { x: -20, y: -20, k: 1 };
+    state.v = { x: -40, y: -40, k: 0.7 };
     draw();
     return;
   }
@@ -271,7 +300,7 @@ export function fitScreen() {
     maxY = Math.max(maxY, (e.y + 4) * G);
   });
   const r = svg.getBoundingClientRect();
-  const k = Math.min(1.4, Math.max(0.4, Math.min((r.width || 800) / (maxX - minX + 60), (r.height || 600) / (maxY - minY + 80))));
+  const k = Math.min(1.0, Math.max(0.25, Math.min((r.width || 800) / (maxX - minX + 120), (r.height || 600) / (maxY - minY + 140))));
   state.v.k = k;
   state.v.x = (minX + maxX) / 2 - ((r.width || 800) / k) / 2;
   state.v.y = (minY + maxY) / 2 - ((r.height || 600) / k) / 2;

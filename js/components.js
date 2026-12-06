@@ -5,12 +5,12 @@
 import { state, esc } from './state.js';
 import { applyIcons } from './symbols.js';
 
-export const G = 20; // ទំហំ 1 ក្រឡាចត្រង្គ = 20px
+export const G = 30; // 1 កូនក្រឡាតូច = 30px (1 ក្រឡាធំ = 4×30 = 120px, 2 ក្រឡាធំ = 8 កូនក្រឡាតូច ដូច Simurelay 100%)
 
-// ពណ៌ស្តង់ដារ IEC សម្រាប់ហ្វាសនីមួយៗ
+// ពណ៌ស្តង់ដារ IEC សម្រាប់ហ្វានីមួយៗ (L1: ក្រហម, L2: លឿង, L3: ខៀវ, N: ខ្មៅ)
 export const COL = {
-  L1: '#d97706', L2: '#dc2626', L3: '#7c3aed',
-  N:  '#0284c7', PE: '#16a34a', P:  '#e11d48', M:  '#2563eb'
+  L1: '#dc2626', L2: '#eab308', L3: '#2563eb',
+  N:  '#1e293b', PE: '#16a34a', P:  '#e11d48', M:  '#2563eb'
 };
 
 // ប្រភេទក្រុមឧបករណ៍ក្នុងបណ្ណាល័យ
@@ -67,45 +67,45 @@ D.srcNL1L2L3 = {
 };
 
 // ២. ឧបករណ៍ការពារ (Protection & Breakers - IEC: F, QF, QM)
-D.fuse = { k: 'P', nm: 'ហ្វុយស៊ីប (Fuse 1P)', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'F', pins: ['1', '2'], bb: [0, -9, 40, 9], c: e => !state.tog.has(e.id), d: () => P(leadH) + '<rect x="10" y="-6" width="20" height="12" rx="1"/>' + P('M10 0H30') };
-D.brk1 = { k: 'P', nm: 'ប្រេកគ័រ 1P', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'QF', pins: ['1', '2'], bb: [0, -14, 40, 10], c: e => state.tog.has(e.id), d: (e, s) => swH(s, P('M17 -4L23 4M23 -4L17 4')) };
+D.fuse = { k: 'P', nm: 'ហ្វុយស៊ីប (Fuse 1P)', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'F', pins: ['1', '2'], bb: [-24, 0, 24, 120], c: e => !state.tog.has(e.id), d: () => P(leadH) + '<rect x="10" y="-6" width="20" height="12" rx="1"/>' + P('M10 0H30') };
+D.brk1 = { k: 'P', nm: 'ប្រេកគ័រ 1P', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'QF', pins: ['1', '2'], bb: [-28, 0, 28, 120], c: e => state.tog.has(e.id), d: (e, s) => swH(s, P('M17 -4L23 4M23 -4L17 4')) };
 D.brk2 = { k: 'P', nm: 'ប្រេកគ័រ 2P', t: [[0, 0], [0, 2], [1, 0], [1, 2]], p: [[0, 1], [2, 3]], pre: 'QF', pins: ['1', '2', '3', '4'], bb: [-10, -4, 26, 44], c: e => state.tog.has(e.id), d: (e, s) => [0, 20].map(a => P(`M${a} 0V10M${a} 30V40`) + P(s.cl ? `M${a} 10V30` : `M${a} 10L${a - 8} 28`) + P(`M${a - 3} 7L${a + 3} 13M${a + 3} 7L${a - 3} 13`)).join('') + '<path stroke-dasharray="3 2" d="M-4 20H20"/>' };
 D.brk3 = { k: 'P', nm: 'ប្រេកគ័រ 3P', t: [[0, 0], [0, 2], [1, 0], [1, 2], [2, 0], [2, 2]], p: [[0, 1], [2, 3], [4, 5]], pre: 'QF', pins: ['1', '2', '3', '4', '5', '6'], bb: [-10, -4, 46, 44], c: e => state.tog.has(e.id), d: (e, s) => pole3(s, '<path stroke-dasharray="3 2" d="M-4 20H40"/>' + [0, 20, 40].map(a => P(`M${a - 3} 7L${a + 3} 13M${a + 3} 7L${a - 3} 13`)).join('')) };
 D.mbrk3 = { k: 'P', nm: 'ប្រេកគ័រម៉ូទ័រ', t: [[0, 0], [0, 2], [1, 0], [1, 2], [2, 0], [2, 2]], p: [[0, 1], [2, 3], [4, 5]], pre: 'QM', pins: ['1', '2', '3', '4', '5', '6'], bb: [-12, -4, 46, 44], c: e => state.tog.has(e.id) && !state.tripped.has(e.tag), d: (e, s) => pole3(s, '<path stroke-dasharray="3 2" d="M-8 20H40"/><rect x="-11" y="15" width="6" height="10"/>' + [0, 20, 40].map(a => P(`M${a - 3} 7L${a + 3} 13M${a + 3} 7L${a - 3} 13`)).join('')) };
 D.ol3 = { k: 'P', nm: 'រ៉េឡេកម្ដៅ 3P', t: [[0, 0], [0, 2], [1, 0], [1, 2], [2, 0], [2, 2]], p: [[0, 1], [2, 3], [4, 5]], pre: 'F', pins: ['1', '2', '3', '4', '5', '6'], bb: [-10, -4, 46, 44], c: e => !state.tripped.has(e.tag), d: (e, s) => [0, 20, 40].map(a => P(`M${a} 0V12H${a + 5}V20H${a - 5}V28H${a}V40`)).join('') + `<rect x="-6" y="10" width="52" height="20" rx="2" class="body ${s.tr ? 'trip' : ''}"/>` };
-D.olNC = { k: 'P', nm: 'ជំនួយកម្ដៅ NC (95-96)', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'F', pins: ['95', '96'], bb: [0, -14, 40, 10], c: e => !state.tripped.has(e.tag), d: (e, s) => swH(s, ncBar) };
-D.olNO = { k: 'P', nm: 'ជំនួយកម្ដៅ NO (97-98)', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'F', pins: ['97', '98'], bb: [0, -14, 40, 10], c: e => state.tripped.has(e.tag), d: (e, s) => swH(s) };
+D.olNC = { k: 'P', nm: 'ជំនួយកម្ដៅ NC (95-96)', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'F', pins: ['95', '96'], bb: [-28, 0, 28, 120], c: e => !state.tripped.has(e.tag), d: (e, s) => swH(s, ncBar) };
+D.olNO = { k: 'P', nm: 'ជំនួយកម្ដៅ NO (97-98)', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'F', pins: ['97', '98'], bb: [-28, 0, 28, 120], c: e => state.tripped.has(e.tag), d: (e, s) => swH(s) };
 
 // ៣. ប៊ូតុង និងកុងតាក់ (Buttons & Switches - IEC: SB, SA)
-D.btnNO = { k: 'W', nm: 'ប៊ូតុងចុច NO', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'SB', pins: ['13', '14'], bb: [0, -28, 40, 10], c: e => state.pressed.has(e.id), d: (e, s) => swH(s, btnAct(s)) };
-D.btnNC = { k: 'W', nm: 'ប៊ូតុងចុច NC', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'SB', pins: ['21', '22'], bb: [0, -28, 40, 10], c: e => !state.pressed.has(e.id), d: (e, s) => swH(s, btnAct(s) + ncBar) };
-D.estop = { k: 'W', nm: 'ប៊ូតុងសង្គ្រោះបន្ទាន់', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'SB', pins: ['21', '22'], bb: [0, -28, 40, 10], c: e => !state.tog.has(e.id), d: (e, s) => { const d = s.cl ? 0 : 5; return swH(s, ncBar + `<path d="M12 ${-18 + d}A8 8 0 0 1 28 ${-18 + d}Z" style="fill:var(--danger);stroke:var(--danger)"/><path d="M20 ${-18 + d}V${-6 + d}"/>`); } };
-D.swNO = { k: 'W', nm: 'កុងតាក់បិទ/បើក', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'SA', pins: ['13', '14'], bb: [0, -22, 40, 10], c: e => state.tog.has(e.id), d: (e, s) => swH(s, P('M20 -6V-18M15 -18L25 -14')) };
+D.btnNO = { k: 'W', nm: 'ប៊ូតុងចុច NO', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'SB', pins: ['13', '14'], bb: [-44, 0, 28, 120], c: e => state.pressed.has(e.id), d: (e, s) => swH(s, btnAct(s)) };
+D.btnNC = { k: 'W', nm: 'ប៊ូតុងចុច NC', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'SB', pins: ['21', '22'], bb: [-44, 0, 28, 120], c: e => !state.pressed.has(e.id), d: (e, s) => swH(s, btnAct(s) + ncBar) };
+D.estop = { k: 'W', nm: 'ប៊ូតុងសង្គ្រោះបន្ទាន់', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'SB', pins: ['21', '22'], bb: [-54, 0, 28, 120], c: e => !state.tog.has(e.id), d: (e, s) => { const d = s.cl ? 0 : 5; return swH(s, ncBar + `<path d="M12 ${-18 + d}A8 8 0 0 1 28 ${-18 + d}Z" style="fill:var(--danger);stroke:var(--danger)"/><path d="M20 ${-18 + d}V${-6 + d}"/>`); } };
+D.swNO = { k: 'W', nm: 'កុងតាក់បិទ/បើក', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'SA', pins: ['13', '14'], bb: [-54, 0, 28, 120], c: e => state.tog.has(e.id), d: (e, s) => swH(s, P('M20 -6V-18M15 -18L25 -14')) };
 
 // ៤. បូប៊ីន និងកំណត់ពេល (Coils & Timers - IEC: K, KT)
-D.coil = { k: 'C', nm: 'បូប៊ីនរ៉េឡេ / កុងតាក់ទ័រ', t: [[0, 0], [2, 0]], pre: 'K', pins: ['A1', 'A2'], ld: 1, bb: [0, -12, 40, 12], d: coilBox(9, 22, 'K') };
-D.timerOn = { k: 'C', nm: 'កំណត់ពេល ON-Delay', t: [[0, 0], [2, 0]], pre: 'KT', pins: ['A1', 'A2'], ld: 1, tm: 1, bb: [0, -12, 40, 12], d: (e, s) => P(leadH) + `<rect x="6" y="-10" width="28" height="20" rx="2" class="body ${s.on ? 'on' : ''}"/>` + P('M6 -10L13 0L6 10') + tx(e, 'TON', 23, 4, 8) };
-D.timerOff = { k: 'C', nm: 'កំណត់ពេល OFF-Delay', t: [[0, 0], [2, 0]], pre: 'KT', pins: ['A1', 'A2'], ld: 1, tm: 2, bb: [0, -12, 40, 12], d: (e, s) => P(leadH) + `<rect x="6" y="-10" width="28" height="20" rx="2" class="body ${s.on ? 'on' : ''}"/>` + `<rect x="6" y="-10" width="6" height="20" style="fill:var(--ink)"/>` + tx(e, 'TOF', 23, 4, 8) };
+D.coil = { k: 'C', nm: 'បូប៊ីនរ៉េឡេ / កុងតាក់ទ័រ', t: [[0, 0], [0, 2]], pre: 'K', pins: ['A1', 'A2'], ld: 1, bb: [-28, 0, 28, 120], d: coilBox(9, 22, 'K') };
+D.timerOn = { k: 'C', nm: 'កំណត់ពេល ON-Delay', t: [[0, 0], [0, 2]], pre: 'KT', pins: ['A1', 'A2'], ld: 1, tm: 1, bb: [-28, 0, 28, 120], d: (e, s) => P(leadH) + `<rect x="6" y="-10" width="28" height="20" rx="2" class="body ${s.on ? 'on' : ''}"/>` + P('M6 -10L13 0L6 10') + tx(e, 'TON', 23, 4, 8) };
+D.timerOff = { k: 'C', nm: 'កំណត់ពេល OFF-Delay', t: [[0, 0], [0, 2]], pre: 'KT', pins: ['A1', 'A2'], ld: 1, tm: 2, bb: [-28, 0, 28, 120], d: (e, s) => P(leadH) + `<rect x="6" y="-10" width="28" height="20" rx="2" class="body ${s.on ? 'on' : ''}"/>` + `<rect x="6" y="-10" width="6" height="20" style="fill:var(--ink)"/>` + tx(e, 'TOF', 23, 4, 8) };
 
 // ៥. កុងតាក់ជំនួយ និងកុងតាក់ទ័រ (Aux Contacts & Power Contactors - IEC: K, KM, KT)
-D.conNO = { k: 'A', nm: 'កុងតាក់ជំនួយ NO', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'K', pins: ['13', '14'], bb: [0, -14, 40, 10], c: e => !!state.out[e.tag], d: (e, s) => swH(s) };
-D.conNC = { k: 'A', nm: 'កុងតាក់ជំនួយ NC', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'K', pins: ['21', '22'], bb: [0, -14, 40, 10], c: e => !state.out[e.tag], d: (e, s) => swH(s, ncBar) };
-D.tmNO = { k: 'A', nm: 'កុងតាក់ Timer NO', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'KT', pins: ['17', '18'], bb: [0, -16, 40, 10], c: e => !!state.out[e.tag], d: (e, s) => swH(s, '<path d="M16 -6C16 -12 24 -12 24 -6"/>') };
-D.tmNC = { k: 'A', nm: 'កុងតាក់ Timer NC', t: [[0, 0], [2, 0]], p: [[0, 1]], pre: 'KT', pins: ['15', '16'], bb: [0, -16, 40, 10], c: e => !state.out[e.tag], d: (e, s) => swH(s, ncBar + '<path d="M16 -6C16 -12 24 -12 24 -6"/>') };
+D.conNO = { k: 'A', nm: 'កុងតាក់ជំនួយ NO', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'K', pins: ['13', '14'], bb: [-28, 0, 28, 120], c: e => !!state.out[e.tag], d: (e, s) => swH(s) };
+D.conNC = { k: 'A', nm: 'កុងតាក់ជំនួយ NC', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'K', pins: ['21', '22'], bb: [-28, 0, 28, 120], c: e => !state.out[e.tag], d: (e, s) => swH(s, ncBar) };
+D.tmNO = { k: 'A', nm: 'កុងតាក់ Timer NO', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'KT', pins: ['17', '18'], bb: [-44, 0, 28, 120], c: e => !!state.out[e.tag], d: (e, s) => swH(s, '<path d="M16 -6C16 -12 24 -12 24 -6"/>') };
+D.tmNC = { k: 'A', nm: 'កុងតាក់ Timer NC', t: [[0, 0], [0, 2]], p: [[0, 1]], pre: 'KT', pins: ['15', '16'], bb: [-44, 0, 28, 120], c: e => !state.out[e.tag], d: (e, s) => swH(s, ncBar + '<path d="M16 -6C16 -12 24 -12 24 -6"/>') };
 D.ct3 = { k: 'T', nm: 'កុងតាក់ទ័រ 3P', t: [[0, 0], [0, 2], [1, 0], [1, 2], [2, 0], [2, 2]], p: [[0, 1], [2, 3], [4, 5]], pre: 'KM', pins: ['1', '2', '3', '4', '5', '6'], bb: [-10, -4, 46, 44], c: e => !!state.out[e.tag], d: (e, s) => pole3(s, '<path stroke-dasharray="3 2" d="M-4 20H40"/>') };
 
-// ៦. ចង្កៀងសញ្ញា Run, Stop, Trip និងសំឡេងរោទិ៍ (Indicators - IEC: H, HA)
-D.lamp = { k: 'L', nm: 'ចង្កៀងសញ្ញា (លឿង)', t: [[0, 0], [2, 0]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [0, -12, 40, 12], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body ${s.on ? 'lamp' : ''}"/>` + P('M13 -7L27 7M27 -7L13 7') };
-D.lampRun = { k: 'L', nm: 'ចង្កៀង Run (បៃតង)', t: [[0, 0], [2, 0]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [0, -12, 40, 12], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body ${s.on ? 'lamp-run' : ''}"/>` + P('M13 -7L27 7M27 -7L13 7') };
-D.lampStop = { k: 'L', nm: 'ចង្កៀង Stop (ក្រហម)', t: [[0, 0], [2, 0]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [0, -12, 40, 12], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body ${s.on ? 'lamp-stop' : ''}"/>` + P('M13 -7L27 7M27 -7L13 7') };
-D.lampTrip = { k: 'L', nm: 'ចង្កៀង Trip (ទឹកក្រូច)', t: [[0, 0], [2, 0]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [0, -12, 40, 12], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body ${s.on ? 'lamp-trip' : ''}"/>` + P('M13 -7L27 7M27 -7L13 7') };
-D.lampBlue = { k: 'L', nm: 'ចង្កៀងសញ្ញា (ខៀវ)', t: [[0, 0], [2, 0]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [0, -12, 40, 12], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body" ${s.on ? 'style="fill:#3b82f6;stroke:#3b82f6"' : ''}/>` + P('M13 -7L27 7M27 -7L13 7') };
-D.lampWhite = { k: 'L', nm: 'ចង្កៀងសញ្ញា (ស)', t: [[0, 0], [2, 0]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [0, -12, 40, 12], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body" ${s.on ? 'style="fill:#f8fafc;stroke:#cbd5e1"' : ''}/>` + P('M13 -7L27 7M27 -7L13 7') };
-D.buzz = { k: 'L', nm: 'សំឡេងរោទិ៍', t: [[0, 0], [2, 0]], pre: 'HA', pins: ['X1', 'X2'], ld: 1, bb: [0, -14, 40, 14], d: (e, s) => P('M0 0H12M28 0H40') + `<path d="M12 -10H22L28 -15V15L22 10H12Z" class="body ${s.on ? 'lamp' : ''}"/>` };
+// ៦. ចង្កៀងសញ្ញា Run, Stop, Trip និងសំឡេងរោទិ៍ (Indicators - IEC: H, HA - ទម្រង់បញ្ឈរ)
+D.lamp = { k: 'L', nm: 'ចង្កៀងសញ្ញា (លឿង)', t: [[0, 0], [0, 2]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [-26, 0, 26, 120], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body ${s.on ? 'lamp' : ''}"/>` + P('M13 -7L27 7M27 -7L13 7') };
+D.lampRun = { k: 'L', nm: 'ចង្កៀង Run (បៃតង)', t: [[0, 0], [0, 2]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [-26, 0, 26, 120], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body ${s.on ? 'lamp-run' : ''}"/>` + P('M13 -7L27 7M27 -7L13 7') };
+D.lampStop = { k: 'L', nm: 'ចង្កៀង Stop (ក្រហម)', t: [[0, 0], [0, 2]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [-26, 0, 26, 120], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body ${s.on ? 'lamp-stop' : ''}"/>` + P('M13 -7L27 7M27 -7L13 7') };
+D.lampTrip = { k: 'L', nm: 'ចង្កៀង Trip (ទឹកក្រូច)', t: [[0, 0], [0, 2]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [-26, 0, 26, 120], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body ${s.on ? 'lamp-trip' : ''}"/>` + P('M13 -7L27 7M27 -7L13 7') };
+D.lampBlue = { k: 'L', nm: 'ចង្កៀងសញ្ញា (ខៀវ)', t: [[0, 0], [0, 2]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [-26, 0, 26, 120], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body" ${s.on ? 'style="fill:#3b82f6;stroke:#3b82f6"' : ''}/>` + P('M13 -7L27 7M27 -7L13 7') };
+D.lampWhite = { k: 'L', nm: 'ចង្កៀងសញ្ញា (ស)', t: [[0, 0], [0, 2]], pre: 'H', pins: ['X1', 'X2'], ld: 1, bb: [-26, 0, 26, 120], d: (e, s) => P(leadH) + `<circle cx="20" r="10" class="body" ${s.on ? 'style="fill:#f8fafc;stroke:#cbd5e1"' : ''}/>` + P('M13 -7L27 7M27 -7L13 7') };
+D.buzz = { k: 'L', nm: 'សំឡេងរោទិ៍', t: [[0, 0], [0, 2]], pre: 'HA', pins: ['X1', 'X2'], ld: 1, bb: [-24, 0, 38, 120], d: (e, s) => P('M0 0H12M28 0H40') + `<path d="M12 -10H22L28 -15V15L22 10H12Z" class="body ${s.on ? 'lamp' : ''}"/>` };
 
 // ៧. ម៉ូទ័រ (Motors - IEC: M)
-D.mot1 = { k: 'M', nm: 'ម៉ូទ័រ 1 ហ្វាស', t: [[0, 0], [2, 0]], ld: 1, pre: 'M', pins: ['U1', 'U2'], bb: [0, -16, 40, 16], d: (e, s) => P('M0 0H6M34 0H40') + `<circle cx="20" r="14" class="body ${s.on ? 'on' : ''}"/>` + tx(e, 'M 1~', 20, 4, 9) + (s.on ? spin(20, 0, s.a, 1) : '') };
-D.mot3 = { k: 'M', nm: 'ម៉ូទ័រ 3 ហ្វាស', t: [[0, 0], [1, 0], [2, 0]], ld: 3, pre: 'M', pins: ['U', 'V', 'W'], bb: [-4, -4, 44, 64], d: (e, s) => P('M0 0V24M20 0V18M40 0V24') + `<circle cx="20" cy="40" r="22" class="body ${s.on ? 'on' : ''}"/>` + tx(e, 'M 3~', 20, 44, 11) + (s.on ? spin(20, 40, s.a, s.dir || 1) : '') };
+D.mot1 = { k: 'M', nm: 'ម៉ូទ័រ 1 ហ្វាស', t: [[0, 0], [2, 0]], ld: 1, pre: 'M', pins: ['U1', 'U2'], bb: [-35, -8, 95, 165], d: (e, s) => P('M0 0H6M34 0H40') + `<circle cx="20" r="14" class="body ${s.on ? 'on' : ''}"/>` + tx(e, 'M 1~', 20, 4, 9) + (s.on ? spin(20, 0, s.a, 1) : '') };
+D.mot3 = { k: 'M', nm: 'ម៉ូទ័រ 3 ហ្វាស', t: [[0, 0], [2, 0], [4, 0]], ld: 3, pre: 'M', pins: ['U', 'V', 'W'], bb: [-18, -8, 138, 168], d: (e, s) => P('M0 0V24M20 0V18M40 0V24') + `<circle cx="20" cy="40" r="22" class="body ${s.on ? 'on' : ''}"/>` + tx(e, 'M 3~', 20, 44, 11) + (s.on ? spin(20, 40, s.a, s.dir || 1) : '') };
 
 // ៨. អក្សរ & ចំណាំ (Text & Labels)
 D.txt = {

@@ -356,7 +356,7 @@ function sheet() {
           `<button type="button" class="gb ${m === 'OFF' ? 'act' : ''}" data-gm="OFF">OFF</button>` +
           `</div>`;
       } else if (gen.type === 'ic_switch3p0') {
-        const p = (state.multiPos && state.multiPos[gen.id]) || 0;
+        const p = (state.multiPos && state.multiPos[gen.id]) ?? 0;
         body.innerHTML = `<div class="gen-bar">` +
           `<button type="button" class="gb ${p === 0 ? 'act' : ''}" data-sw3="0">I</button>` +
           `<button type="button" class="gb ${p === 1 ? 'act' : ''}" data-sw3="1">0</button>` +
@@ -478,16 +478,34 @@ function sheet() {
       <div style="font-weight:700;font-size:14px;color:var(--accent)">${esc(e.tag ? (e.tag.startsWith('-') ? e.tag : '-' + e.tag) + ' ' : '')}${esc(d.nm)} ${e.locked ? '🔒' : ''}</div>
       <div style="font-size:11px;color:var(--muted)">${esc(catLabel)} • ${totalCount} terminals</div>
     </div>`;
-
-  if (d.pre !== undefined || d.tm) {
+if (d.pre !== undefined || d.tm) {
     const parsedTag = splitIecTag(e.tag);
+    const curTagFont = e.tagFont || "'Inter', 'Noto Sans Khmer', sans-serif";
+    const curTagSize = e.tagSize ?? 18;
+    const curTagCol = e.tagColor || '#38bdf8';
+    const tagFontOpts = [
+      ["'Inter', 'Noto Sans Khmer', sans-serif", "លំនាំដើម (Inter / Khmer)"],
+      ["'Noto Sans Khmer', sans-serif", "Noto Sans Khmer"],
+      ["'Khmer OS Battambang', sans-serif", "Khmer OS Battambang"],
+      ["'Khmer OS Muol Light', serif", "Khmer OS Muol Light"],
+      ["'Khmer OS Siemreap', sans-serif", "Khmer OS Siemreap"],
+      ["'Kantumruy Pro', sans-serif", "Kantumruy Pro"],
+      ["'Moul', serif", "Moul (អក្សរមូល)"],
+      ["'JetBrains Mono', monospace", "JetBrains Mono (Code)"]
+    ].map(([val, lbl]) => `<option value="${esc(val)}" ${curTagFont === val ? 'selected' : ''}>${lbl}</option>`).join('');
+
     html += `<div class="prop-card"><div class="prop-sec-lbl">ស្លាកសម្គាល់ IEC 81346 & ការកំណត់</div>`;
     if (d.pre !== undefined) {
       html +=
         `<div class="iec-tag-row">
-          <div class="prop-field"><span>Prefix</span><input id="tg-pre" value="${esc(parsedTag.prefix)}" maxlength="5" placeholder="KM"></div>
-          <div class="prop-field"><span>#</span><input id="tg-num" value="${esc(parsedTag.num)}" maxlength="4" placeholder="1"></div>
+          <div class="prop-field"><span>Prefix</span><input id="tg-pre" value="${esc(parsedTag.prefix)}" maxlength="100" placeholder="KM"></div>
+          <div class="prop-field"><span>#</span><input id="tg-num" value="${esc(parsedTag.num)}" maxlength="100" placeholder="1"></div>
           <button type="button" class="b pri" id="tg-apply" style="height:31px">Apply</button>
+        </div>
+        <div class="prop-field" style="margin-top:4px"><span>ពុម្ពអក្សរ Tag (Font)</span><select id="tg-font">${tagFontOpts}</select></div>
+        <div class="prop-grid2" style="margin-top:4px">
+          <div class="prop-field"><span>ទំហំអក្សរ (px)</span><input id="tg-size" type="number" min="8" max="72" step="1" value="${curTagSize}"></div>
+          <div class="prop-field"><span>ពណ៌អក្សរ Tag</span><div style="display:flex;gap:4px;align-items:center"><input id="tg-col" type="color" value="${esc(curTagCol)}" style="height:31px;padding:2px;flex:1">${e.tagColor ? `<button type="button" class="b" id="tg-col-reset" style="padding:4px 7px;font-size:11px">ដើម</button>` : ''}</div></div>
         </div>`;
     }
     if (d.tm) {
@@ -1303,7 +1321,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const pos = ev => { const r = svg.getBoundingClientRect(); return [state.v.x + (ev.clientX - r.left) / state.v.k, state.v.y + (ev.clientY - r.top) / state.v.k]; };
   const snapAt = (px, py) => {
     if (state.opt.snap === false) return null;
-    const R = Math.min(22, Math.max(8, 14 / state.v.k));
+    const R = Math.min(34, Math.max(16, 24 / state.v.k));
     let best = null, bd = R;
     state.els.forEach(e => tp(e).forEach(([a, b]) => { const d = Math.hypot(px - a * G, py - b * G); if (d < bd) { bd = d; best = [a, b]; } }));
     state.wires.forEach(([x1, y1, x2, y2]) => [[x1, y1], [x2, y2]].forEach(([a, b]) => { const d = Math.hypot(px - a * G, py - b * G); if (d < bd) { bd = d; best = [a, b]; } }));
@@ -1311,7 +1329,7 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   const snap = (px, py) => snapAt(px, py) || [Math.round(px / G), Math.round(py / G)];
 
-  const R0 = () => Math.min(12, Math.max(6, 10 / state.v.k));
+  const R0 = () => Math.min(26, Math.max(14, 20 / state.v.k));
   const termHit = (px, py) => { let best = null, bd = R0(); [...state.els].reverse().forEach(e => tp(e).forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = { p, e }; } })); return best; };
   const nodeAt = (px, py) => { let best = null, bd = R0(); state.wires.forEach(w => [[w[0], w[1]], [w[2], w[3]]].forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = p; } })); return best; };
   const isConn = p => state.wires.some(w => (w[0] == p[0] && w[1] == p[1]) || (w[2] == p[0] && w[3] == p[1]));
@@ -1331,11 +1349,11 @@ window.addEventListener('DOMContentLoaded', () => {
   const allTerms = () => state.els.flatMap(tp);
 
   const pointAt = (px, py) => {
-    let best = null, bd = Math.min(26, Math.max(12, 18 / state.v.k));
+    let best = null, bd = Math.min(38, Math.max(18, 28 / state.v.k));
     state.els.forEach(e => tp(e).forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = p; } }));
     state.wires.forEach(w => [[w[0], w[1]], [w[2], w[3]]].forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = p; } }));
     if (best) return best;
-    const wi = state.wires.findIndex(w => dseg(px, py, w) < 8 / state.v.k + 3);
+    const wi = state.wires.findIndex(w => dseg(px, py, w) < 14 / state.v.k + 5);
     if (wi >= 0) {
       const gx = Math.round(px / G), gy = Math.round(py / G), w = state.wires[wi];
       if ((w[1] == w[3] && gy == w[1] && gx > Math.min(w[0], w[2]) && gx < Math.max(w[0], w[2])) || (w[0] == w[2] && gx == w[0] && gy > Math.min(w[1], w[3]) && gy < Math.max(w[1], w[3]))) return [gx, gy];
@@ -1458,11 +1476,8 @@ window.addEventListener('DOMContentLoaded', () => {
         if (tpName.startsWith('btn') || tpName.startsWith('ic_button')) {
           state.pressed.add(e.id); vib(); tick(); return;
         }
-        if (tpName.startsWith('sw') || tpName.startsWith('brk') || tpName === 'estop' || tpName === 'fuse' ||
-            tpName.startsWith('ic_switch') || tpName.startsWith('ic_breaker') || tpName.startsWith('ic_tmbreaker') ||
-            tpName.startsWith('ic_rcbo') || tpName.startsWith('ic_rccb') || tpName.startsWith('ic_motorbreaker') ||
-            tpName.startsWith('ic_isolator') || tpName.startsWith('ic_emergency') || tpName.startsWith('ic_roller') ||
-            tpName.startsWith('ic_fuse')) {
+        const edef = D[e.type];
+        if (edef && (edef.k === 'W' || edef.k === 'P') && edef.c) {
           state.tog.has(e.id) ? state.tog.delete(e.id) : state.tog.add(e.id);
           vib();
           tick();

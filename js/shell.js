@@ -32,14 +32,14 @@ const L = {
   km: {
     project: 'គម្រោង', edit: 'កែប្រែ', view: 'មើល', insert: 'បញ្ចូល', simulation: 'ក្លែងធ្វើ', tools: 'ឧបករណ៍', window: 'បង្អួច', help: 'ជំនួយ',
     menu: 'ម៉ឺនុយ', more: 'ផ្សេងៗ', new: 'គម្រោងថ្មី', open: 'បើកគម្រោង (.mcc)', save: 'រក្សាទុក (.mcc)', saveas: 'រក្សាទុកជាឈ្មោះថ្មី…', browser_ws: 'គម្រោងក្នុង Browser', exm: 'សៀគ្វីឧទាហរណ៍', capture: 'ថតរូប PNG', json: 'ទិន្នន័យ JSON',
-    undo: 'ត្រឡប់', redo: 'ធ្វើវិញ', run: 'ដំណើរការ', stop: 'បញ្ឈប់', wire: 'ខ្សែ', text: 'អត្ថបទ', lib: 'ឧបករណ៍', copy: 'ចម្លង', paste: 'បិទភ្ជាប់', dup: 'ស្ទួន', del: 'លុប',
+    undo: 'ត្រឡប់', redo: 'ធ្វើវិញ', run: 'ដំណើរការ', stop: 'បញ្ឈប់', wire: 'ខ្សែ', text: 'អត្ថបទ', lib: 'បណ្ណាល័យ', copy: 'ចម្លង', paste: 'បិទភ្ជាប់', dup: 'ស្ទួន', del: 'លុប',
     rot: 'បង្វិល', lock: 'ចាក់សោ', unlock: 'ដោះសោ', front: 'ខាងមុខ', back: 'ខាងក្រោយ', grid: 'ក្រឡាចត្រង្គ', snap: 'ចាប់ជើង', hide: 'លាក់ស្លាក', zin: 'ពង្រីក', zout: 'ពង្រួម', fit: 'សមអេក្រង់',
     theme: 'ងងឹត/ភ្លឺ', lang: 'ភាសា', fullscr: 'ពេញអេក្រង់', set: 'ការកំណត់', about: 'អំពី', keys: 'ផ្លូវកាត់ក្តារចុច',
     zoom: 'ពង្រីក', saved: 'រក្សាទុក', mode: 'របៀប', m_sel: 'ជ្រើសរើស', m_wire: 'គូរខ្សែ', m_sim: 'ក្លែងធ្វើ', on: 'បើក', off: 'បិទ', never: 'មិនទាន់', proj: 'គម្រោង'
   },
   en: {
     project: 'Project', edit: 'Edit', view: 'View', insert: 'Insert', simulation: 'Simulation', tools: 'Tools', window: 'Window', help: 'Help',
-    menu: 'Menu', more: 'More', new: 'New Project', open: 'Open (.mcc)', save: 'Save (.mcc)', saveas: 'Save As…', browser_ws: 'Browser Projects', exm: 'Example Circuits', capture: 'Capture PNG', json: 'JSON Data',
+    menu: 'Menu', more: 'More', new: 'New Project', open: 'Open', save: 'Save', saveas: 'Save As…', browser_ws: 'Browser Projects', exm: 'Example Circuits', capture: 'Capture PNG', json: 'JSON Data',
     undo: 'Undo', redo: 'Redo', run: 'Simulate', stop: 'Stop', wire: 'Wire', text: 'Text', lib: 'Library', copy: 'Copy', paste: 'Paste', dup: 'Duplicate', del: 'Delete',
     rot: 'Rotate', lock: 'Lock', unlock: 'Unlock', front: 'Bring to Front', back: 'Send to Back', grid: 'Grid', snap: 'Snap', hide: 'Hide Labels', zin: 'Zoom In', zout: 'Zoom Out', fit: 'Fit',
     theme: 'Light / Dark', lang: 'Language', fullscr: 'Full Screen', set: 'Settings', about: 'About', keys: 'Keyboard Shortcuts',

@@ -2,21 +2,51 @@
    ឯកសារ៖ js/symbols.js
    តួនាទី៖ ជំនួសនិមិត្តសញ្ញាចាស់ និងទាញយកនិមិត្តសញ្ញា SVG ទាំងអស់ (>100 icons) ពី js/icons.js
    ចូលក្នុងបណ្ណាល័យឧបករណ៍ដោយស្វ័យប្រវត្តិ (Auto-Register All IEC 81346 Symbols)
+   ខ្នាត៖ G = 30px (១ កូនក្រឡាតូច), ១ ក្រឡាធំ = ៤ កូនក្រឡា = 120px, S = 1:1 (ទំហំដើម Simurelay)
    ========================================================================== */
 import { state } from './state.js';
 import { ICONS } from './icons.js';
 
 export const ICON_OF = {
-  srcL1: 'sourceL1', srcL2: 'sourceL2', srcL3: 'sourceL3', srcN: 'sourceN', srcPE: 'sourcePE', srcP: 'sourcePlus', srcM: 'sourceNegative', src3ph: 'sourceL1L2L3',
-  fuse: 'fuse1p', brk1: 'breaker1p', brk2: 'breaker2p', brk3: 'breaker3p', mbrk3: 'motorBreaker3p', ol3: 'overload3p', olNC: 'contactNC', olNO: 'contactNO',
+  srcL1: 'sourceL1', srcL2: 'sourceL2', srcL3: 'sourceL3',
+  srcN: 'sourceN', srcPE: 'sourcePE', srcP: 'sourcePlus', srcM: 'sourceNegative',
+  src3ph: 'sourceL1L2L3', srcNL1L2L3: 'sourceL1L2L3N',
+  fuse: 'fuse1p',
+  brk1: 'breaker1p', brk2: 'breaker2p', brk3: 'breaker3p',
+  mbrk3: 'motorBreaker3p',
+  ol3: 'overload3p', olNC: 'contactNC', olNO: 'contactNO',
   btnNO: 'buttonNO', btnNC: 'buttonNC', estop: 'emergencyNC', swNO: 'switchNO',
-  coil: 'coil', timerOn: 'coilDelayOn', timerOff: 'coilDelayOff', conNO: 'contactNO', conNC: 'contactNC', tmNO: 'contactNODelayOn', tmNC: 'contactNCDelayOn',
-  ct3: 'contactor3p', lamp: 'lamp', lampRun: 'lamp', lampStop: 'lamp', lampTrip: 'lamp', lampBlue: 'lamp', lampWhite: 'lamp', buzz: 'buzzer', mot1: 'motor1ph', mot3: 'motor3ph'
+  coil: 'coil', timerOn: 'coilDelayOn', timerOff: 'coilDelayOff',
+  conNO: 'contactNO', conNC: 'contactNC',
+  tmNO: 'contactNODelayOn', tmNC: 'contactNCDelayOn',
+  ct3: 'contactor3p',
+  lamp: 'lamp', lampRun: 'lamp', lampStop: 'lamp', lampTrip: 'lamp', lampBlue: 'lamp', lampWhite: 'lamp',
+  buzz: 'buzzer',
+  mot1: 'motor1ph', mot3: 'motor3ph'
 };
-const ADOPT = new Set(['mbrk3', 'mot1']);
-const SKIP_ICONS = new Set(['motor', 'breaker']);
-const SIM = { lamp: 'var(--lamp)', lampRun: '#10b981', lampStop: '#ef4444', lampTrip: '#f59e0b', lampBlue: '#3b82f6', lampWhite: '#f8fafc', buzz: 'var(--lamp)' };
-const ROT = { 0: (x, y) => [x, y], 90: (x, y) => [-y, x], 180: (x, y) => [-x, -y], 270: (x, y) => [y, -x] };
+
+const ADOPT = new Set(['mbrk3', 'ol3', 'mot1', 'mot3']);
+const SKIP_ICONS = new Set([
+  'breaker', 'motor',
+  'sourceL1', 'sourceL2', 'sourceL3', 'sourceN', 'sourcePE',
+  'sourcePlus', 'sourceNegative', 'sourceL1L2L3',
+  'fuse1p', 'breaker1p', 'breaker2p', 'breaker3p', 'motorBreaker3p',
+  'overload3p', 'buttonNO', 'buttonNC', 'emergencyNC', 'switchNO',
+  'coil', 'coilDelayOn', 'coilDelayOff', 'contactNO', 'contactNC',
+  'contactNODelayOn', 'contactNCDelayOn', 'contactor3p',
+  'lamp', 'buzzer', 'motor1ph', 'motor3ph'
+]);
+const SIM = {
+  lamp: 'var(--lamp)', lampRun: '#10b981', lampStop: '#ef4444',
+  lampTrip: '#f59e0b', lampBlue: '#3b82f6', lampWhite: '#f8fafc',
+  buzz: 'var(--lamp)'
+};
+const ROT = {
+  0:   (x, y) => [x, y],
+  90:  (x, y) => [-y, x],
+  180: (x, y) => [-x, -y],
+  270: (x, y) => [y, -x]
+};
 
 const COMPONENT_META = {
   // ១. ប្រភពភ្លើង (Sources - S)
@@ -168,6 +198,7 @@ function resolveCategory(name, ic) {
 
 function guessPrefix(name, k) {
   const n = name.toLowerCase();
+  if (n === 'phasefailure') return 'U';
   if (n.startsWith('arrow')) return 'X';
   if (n === 'diode') return 'V';
   if (n.startsWith('generator')) return 'G';
@@ -189,7 +220,7 @@ function guessPrefix(name, k) {
     return 'SA';
   }
   if (k === 'P') {
-    if (n.startsWith('fuse') || n.startsWith('overload') || n.startsWith('phase')) return 'F';
+    if (n.startsWith('fuse') || n.startsWith('overload')) return 'F';
     if (n.startsWith('motorbreaker')) return 'QM';
     if (n.startsWith('isolator')) return 'QS';
     return 'QF';
@@ -200,57 +231,61 @@ function guessPrefix(name, k) {
 export function applyIcons(D, G, COL) {
   const report = [];
 
-  // ១. កំណត់និមិត្តសញ្ញាប្រភពភ្លើង (L1, L2, L3, N, PE, +, −) និងស្លាកជើងនៅខាងឆ្វេងបន្ទាត់
+  // ១. កំណត់និមិត្តសញ្ញាប្រភពភ្លើង (L1, L2, L3, N, PE, +, −) តាមខ្នាតដើម 1:1 (G = 30px)
   const SRC_LABELS = { srcL1: 'L1', srcL2: 'L2', srcL3: 'L3', srcN: 'N', srcPE: 'PE', srcP: '+', srcM: '−' };
   Object.entries(SRC_LABELS).forEach(([type, lb]) => {
     const d = D[type];
     if (!d) return;
-    d.bb = [-16, -42, 7, 4];
+    d.pins = [lb];
+    d.bb = [-26, -6, 26, 122];
     d.d = (e) => {
       const c = brightSrcCol(d.n, COL[d.n]);
-      return `<path d="M0 0V-28" style="stroke:${c};stroke-width:1.8"/>` +
-             `<circle cx="0" cy="-34" r="6" style="stroke:${c};stroke-width:1.6;fill:${c}28"/>` +
-             uprightText(e, lb, 0, -34, lb.length > 1 ? 7.5 : 9.5, c) +
-             pinLeftText(e, lb, -6, -6);
+      return `<path d="M0 0V80" style="stroke:${c};stroke-width:4.5"/>` +
+             `<circle cx="0" cy="100" r="19" style="stroke:${c};stroke-width:4.5;fill:${c}24"/>` +
+             uprightText(e, lb, 0, 100, lb.length > 1 ? 18 : 22, c);
     };
   });
 
   if (D.src3ph) {
-    D.src3ph.bb = [-16, -42, 47, 4];
+    D.src3ph.t = [[0, 0], [2, 0], [4, 0]];
+    D.src3ph.pins = ['L1', 'L2', 'L3'];
+    D.src3ph.bb = [-26, -122, 146, 6];
     D.src3ph.d = (e) => ['L1', 'L2', 'L3'].map((ph, i) => {
-      const x = i * 20, c = brightSrcCol(ph, COL[ph]);
-      return `<path d="M${x} 0V-28" style="stroke:${c};stroke-width:1.8"/>` +
-             `<circle cx="${x}" cy="-34" r="6" style="stroke:${c};stroke-width:1.6;fill:${c}28"/>` +
-             uprightText(e, ph, x, -34, 7.5, c) +
-             pinLeftText(e, ph, x - 6, -6);
+      const x = i * 60, c = brightSrcCol(ph, COL[ph]);
+      return `<path d="M${x} 0V-80" style="stroke:${c};stroke-width:4.5"/>` +
+             `<circle cx="${x}" cy="-100" r="19" style="stroke:${c};stroke-width:4.5;fill:${c}24"/>` +
+             uprightText(e, ph, x, -100, 17, c);
     }).join('');
   }
 
   if (D.srcNL1L2L3) {
-    D.srcNL1L2L3.bb = [-16, -42, 67, 4];
+    D.srcNL1L2L3.t = [[0, 0], [2, 0], [4, 0], [6, 0]];
+    D.srcNL1L2L3.pins = ['N', 'L1', 'L2', 'L3'];
+    D.srcNL1L2L3.bb = [-26, -122, 206, 6];
     D.srcNL1L2L3.d = (e) => ['N', 'L1', 'L2', 'L3'].map((ph, i) => {
-      const x = i * 20, c = brightSrcCol(ph, COL[ph]);
-      return `<path d="M${x} 0V-28" style="stroke:${c};stroke-width:1.8"/>` +
-             `<circle cx="${x}" cy="-34" r="6" style="stroke:${c};stroke-width:1.6;fill:${c}28"/>` +
-             uprightText(e, ph, x, -34, 7.5, c) +
-             pinLeftText(e, ph, x - 6, -6);
+      const x = i * 60, c = brightSrcCol(ph, COL[ph]);
+      return `<path d="M${x} 0V-80" style="stroke:${c};stroke-width:4.5"/>` +
+             `<circle cx="${x}" cy="-100" r="19" style="stroke:${c};stroke-width:4.5;fill:${c}24"/>` +
+             uprightText(e, ph, x, -100, 17, c);
     }).join('');
   }
 
-  // ២. អនុវត្តរូប IEC សម្រាប់ឧបករណ៍ដែលមានស្រាប់ក្នុង ICON_OF
+  // ២. អនុវត្តរូប IEC សម្រាប់ឧបករណ៍ដែលមានស្រាប់ក្នុង ICON_OF (គម្លាតជើង = 2 កូនក្រឡា = 60px)
   const usedIcons = new Set(Object.values(ICON_OF));
   Object.entries(ICON_OF).forEach(([type, name]) => {
     if (type.startsWith('src')) return;
     const d = D[type], ic = ICONS[name];
     if (!d || !ic) { report.push(type + ': ណាមួយបាត់'); return; }
+    d.t = d.t.map(([tx, ty]) => [tx * 2, ty * 2]);
     let fit = fitIcon(ic, d.t, G);
     if (!fit && ADOPT.has(type)) {
-      const S = G / 60, n = uniq(ic.t), cx = ic.w / 2, cy = ic.h / 2;
-      d.t = n.map(p => [Math.round((p[0] - n[0][0]) / 60), Math.round((p[1] - n[0][1]) / 60)]);
-      fit = { rot: 0, ox: -(n[0][0] - cx) * S, oy: -(n[0][1] - cy) * S, S };
+      const n = uniq(ic.t), cx = ic.w / 2, cy = ic.h / 2;
+      d.t = n.map(p => [Math.round((p[0] - n[0][0]) / G), Math.round((p[1] - n[0][1]) / G)]);
+      fit = { rot: 0, ox: -(n[0][0] - cx), oy: -(n[0][1] - cy), S: 1 };
     }
     if (!fit) { report.push(type + ': ជើងមិនត្រូវ → ប្រើរូបចាស់'); return; }
-    const tf = `translate(${+fit.ox.toFixed(2)} ${+fit.oy.toFixed(2)}) scale(${+fit.S.toFixed(5)}) rotate(${fit.rot}) translate(${-ic.w / 2} ${-ic.h / 2})`;
+    if (type.startsWith('lamp')) fit = { rot: 0, ox: 0, oy: 60, S: 1 };
+    const tf = `translate(${+fit.ox.toFixed(2)} ${+fit.oy.toFixed(2)}) scale(1) rotate(${fit.rot}) translate(${-ic.w / 2} ${-ic.h / 2})`;
     const sim = SIM[type] || 'color-mix(in srgb, var(--on) 30%, transparent)';
     d.icon = name;
     d.bb = bbFor(type, d.t, G, ic);
@@ -271,35 +306,40 @@ export function applyIcons(D, G, COL) {
       if (s.on && isMot) {
         const xs = d.t.map(p => p[0] * G);
         const mcX = (Math.min(...xs) + Math.max(...xs)) / 2;
-        const mcY = 30;
-        const spinR = type === 'mot3' ? 25 : 22;
+        const mcY = 90;
+        const spinR = type === 'mot3' ? 74 : 66;
         spinOverlay = motorSpin360(mcX, mcY, spinR, s.a || 0, s.dir || 1);
       }
-      return `<g transform="${tf}" style="--simfill:${activeSim};--lamp:${activeSim}">${body}</g>${spinOverlay}`;
+      const motLabel = isMot
+        ? uprightText(e, type === 'mot3' ? 'M 3~' : 'M 1~', type === 'mot3' ? 60 : 30, 90, 22, 'var(--ink)')
+        : '';
+      return `<g transform="${tf}" style="--simfill:${activeSim};--lamp:${activeSim}">${body}</g>${motLabel}${spinOverlay}`;
     };
   });
 
-  // ៣. ទាញយកនិមិត្តសញ្ញា SVG ដែលនៅសល់ទាំងអស់ពី js/icons.js ចូលក្នុងបណ្ណាល័យ D ដោយស្វ័យប្រវត្តិ!
+  // ៣. ទាញយកនិមិត្តសញ្ញា SVG ដែលនៅសល់ទាំងអស់ពី js/icons.js ចូលក្នុងបណ្ណាល័យ D ដោយស្វ័យប្រវត្តិ (S = 1:1)
   Object.entries(ICONS).forEach(([name, ic]) => {
     if (usedIcons.has(name) || SKIP_ICONS.has(name)) return;
     const key = 'ic_' + name;
     if (D[key]) return;
 
-    const S = G / 60;
     const cx = ic.w / 2;
     const cy = ic.h / 2;
     const rawPts = Array.isArray(ic.t) ? ic.t : [];
+    const isPhaseFail = name === 'phaseFailure';
     const basePt = rawPts[0] || [cx, cy];
     const t = name === 'generator3ph'
-      ? [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 3], [1.5, 3]]
-      : rawPts.map(p => [
-          Math.round(((p[0] - basePt[0]) / 60) * 2) / 2,
-          Math.round(((p[1] - basePt[1]) / 60) * 2) / 2
-        ]);
+      ? [[0, 0], [2, 0], [4, 0], [6, 0], [1, 6], [3, 6]]
+      : isPhaseFail
+        ? [[0, 0], [2, 0], [4, 0]]
+        : rawPts.map(p => [
+            Math.round((p[0] - basePt[0]) / G),
+            Math.round((p[1] - basePt[1]) / G)
+          ]);
 
-    const ox = -(basePt[0] - cx) * S;
-    const oy = -(basePt[1] - cy) * S;
-    const tf = `translate(${+ox.toFixed(2)} ${+oy.toFixed(2)}) scale(${+S.toFixed(5)}) translate(${-cx} ${-cy})`;
+    const ox = isPhaseFail ? -(basePt[0] - cx) : -(basePt[0] - cx);
+    const oy = isPhaseFail ? -(basePt[1] - cy) : -(basePt[1] - cy);
+    const tf = `translate(${+ox.toFixed(2)} ${+oy.toFixed(2)}) scale(1) translate(${-cx} ${-cy})`;
 
     const k = resolveCategory(name, ic);
     const pre = guessPrefix(name, k);
@@ -307,15 +347,18 @@ export function applyIcons(D, G, COL) {
     const isCoilOrLoad = k === 'C' || k === 'L' || isMotor;
     const isAuxOrContactor = k === 'A' || k === 'T';
     const isMomentaryBtn = name.startsWith('button');
-    const isPhaseFail = name === 'phaseFailure';
     const isArrow = name === 'arrowSource' || name === 'arrowDestination';
     const isToggleSw = (k === 'W' && !isMomentaryBtn) || (k === 'P' && !name.startsWith('overload') && !isPhaseFail);
     const isSource = k === 'S';
     const is3Pos = name === 'switch3p' || name === 'switch3p0';
+    const isContactorNC = k === 'T' && (name.startsWith('contactorNC') || name.endsWith('NC'));
+    const isSwitchNC = (k === 'W' || k === 'A') && name.endsWith('NC');
+    const isFuseSwitch = name.startsWith('fuseSwitch');
+    const isPlainFuse = !isFuseSwitch && (name.startsWith('fuse') || ic.type === 'fuse');
 
     const rawContacts = Array.isArray(ic.cp) ? ic.cp : [];
     const pPairs = isPhaseFail
-      ? [[3, 4], [3, 5]]
+      ? []
       : rawContacts.length
         ? rawContacts.map(c => [c[0], c[1]])
         : (t.length === 2 && !isCoilOrLoad && !isSource && !isArrow ? [[0, 1]] : []);
@@ -332,35 +375,37 @@ export function applyIcons(D, G, COL) {
     let condFn = null;
     if (name === 'diode') {
       condFn = () => true;
-    } else if (isPhaseFail) {
+    } else if (name === 'switch3p0') {
       condFn = (e, pairIdx = 0) => {
-        const ok = !!state.out[e.tag];
-        return pairIdx === 0 ? !ok : ok;
+        const pos = (state.multiPos?.[e.id]) ?? 0; // 0 = I (1-2 ភ្ជាប់), 1 = 0 (OFF), 2 = II (1-3 ភ្ជាប់)
+        if (pos === 0) return pairIdx === 0;
+        if (pos === 2) return pairIdx === 1;
+        return false;
       };
-    } else if (is3Pos) {
+    } else if (name === 'switch3p') {
       condFn = (e, pairIdx = 0) => {
-        const pos = state.multiPos?.[e.id] || 0;
-        return pos === pairIdx;
+        const pos = (state.multiPos?.[e.id]) ?? 0; // 0 = I, 1 = II, 2 = III
+        return pairIdx === pos;
       };
     } else if (rawContacts.length > 0) {
       condFn = (e, pairIdx = 0) => {
         const active = isActuated(e);
         const cType = (rawContacts[pairIdx]?.[2] || '').toLowerCase();
-        if (name.startsWith('overload')) return !active;
-        if (name.startsWith('fuse') && !name.startsWith('fuseSwitch')) return !active;
-        if (cType === 'nc') return !active;
+        if (name.startsWith('overload') || isPlainFuse || isContactorNC || isSwitchNC || cType === 'nc') return !active;
         return active;
       };
     } else if (pPairs.length > 0) {
-      const defaultClosed = name.startsWith('overload') || (name.startsWith('fuse') && !name.startsWith('fuseSwitch'));
+      const defaultClosed = name.startsWith('overload') || isPlainFuse || isContactorNC || isSwitchNC;
       condFn = e => defaultClosed ? !isActuated(e) : isActuated(e);
     }
 
-    const x0 = ox - cx * S, y0 = oy - cy * S;
-    const x1 = x0 + ic.w * S, y1 = y0 + ic.h * S;
+    const x0 = ox - cx, y0 = oy - cy;
+    const x1 = x0 + ic.w, y1 = y0 + ic.h;
     const bb = name === 'sourceL1L2L3N'
-      ? [-76, -42, 7, 4]
-      : [Math.min(x0, -12), Math.min(y0, -12), Math.max(x1, 12), Math.max(y1, 12)];
+      ? [-206, -122, 26, 6]
+      : isPhaseFail
+        ? [-30, -10, 150, 95]
+        : [Math.min(x0, -24), Math.min(y0, -24), Math.max(x1, 24), Math.max(y1, 24)];
 
     let srcN = undefined;
     let multiSrc = undefined;
@@ -376,10 +421,10 @@ export function applyIcons(D, G, COL) {
       else if (name === 'sourceNegative') srcN = 'M';
       else if (name === 'battery') multiSrc = ['P', 'M'];
       else if (name === 'sourceL1L2L3') multiSrc = ['L3', 'L2', 'L1'];
-      else if (name === 'sourceL1L2L3N') multiSrc = ['N', 'L1', 'L2', 'L3'];
+      else if (name === 'sourceL1L2L3N') multiSrc = ['L3', 'L2', 'L1', 'N'];
       else if (name === 'generator3ph') multiSrc = ['L1', 'L2', 'L3', 'N', null, null];
-      else if (name === 'powerSupply2') multiSrc = [null, 'P', null, 'M'];
-      else if (name === 'powerSupply') multiSrc = [null, 'P', null, 'P', null, 'M', 'PE', 'M'];
+      else if (name === 'powerSupply2') multiSrc = ['L1', 'P', 'N', 'M'];
+      else if (name === 'powerSupply') multiSrc = ['L1', 'P', 'N', 'P', 'L2', 'M', 'PE', 'M'];
     }
 
     let tmMode = 0;
@@ -388,7 +433,7 @@ export function applyIcons(D, G, COL) {
     else if (name === 'coilDelayOnOff') tmMode = 3;
     else if (name === 'coilFlasher') tmMode = 4;
 
-    const simFill = (k === 'L') ? 'var(--lamp)' : 'color-mix(in srgb, var(--on) 30%, transparent)';
+    const simFill = (k === 'L') ? 'var(--lamp)' : 'color-mix(in srgb, var(--on) 28%, transparent)';
 
     D[key] = {
       k,
@@ -396,9 +441,14 @@ export function applyIcons(D, G, COL) {
       t,
       p: pPairs,
       pre,
-      pins: isSource ? [] : (ic.tags || []),
+      pins: name === 'generator3ph'
+        ? ['L1', 'L2', 'L3', 'N', 'C1', 'C2']
+        : isPhaseFail
+          ? ['L1', 'L2', 'L3']
+          : (ic.tags || []),
       bb,
-      ...(isEarthSink ? { earth: true } : {}),
+      icon: name,
+      ...(isEarthSink ? { earth: true, n: 'PE' } : {}),
       ...(isArrow ? { link: true } : {}),
       ...(srcN ? { n: srcN } : {}),
       ...(multiSrc ? { multiSrc } : {}),
@@ -408,51 +458,74 @@ export function applyIcons(D, G, COL) {
       d: (e, s) => {
         if (name === 'sourceL1L2L3N') {
           return ['L3', 'L2', 'L1', 'N'].map((ph, i) => {
-            const x = (i - 3) * 20, c = brightSrcCol(ph, COL[ph]);
-            return `<path d="M${x} 0V-28" style="stroke:${c};stroke-width:1.8"/>` +
-                   `<circle cx="${x}" cy="-34" r="6" style="stroke:${c};stroke-width:1.6;fill:${c}28"/>` +
-                   uprightText(e, ph, x, -34, 7.5, c) +
-                   pinLeftText(e, ph, x - 6, -6);
+            const x = (i - 3) * 60, c = brightSrcCol(ph, COL[ph]);
+            return `<path d="M${x} 0V-80" style="stroke:${c};stroke-width:4.5"/>` +
+                   `<circle cx="${x}" cy="-100" r="19" style="stroke:${c};stroke-width:4.5;fill:${c}24"/>` +
+                   uprightText(e, ph, x, -100, 17, c);
           }).join('');
         }
         let f = 0;
         if (is3Pos) {
-          f = (state.multiPos?.[e.id] || 0) % (ic.fr.length || 1);
+          f = ((state.multiPos?.[e.id]) ?? 0) % (ic.fr.length || 1);
         } else if (name === 'generator3ph') {
           f = s.on ? 1 : 0;
-        } else if (isPhaseFail) {
-          f = state.out[e.tag] ? 1 : 0;
+        } else if (name.startsWith('overload')) {
+          f = (state.sim && state.tripped?.has(e.tag)) ? 1 : 0;
+        } else if (isContactorNC && condFn) {
+          const isClosed = condFn(e, 0);
+          f = isClosed ? 0 : 1; // 0 = រូប NC ជាប់ជាធម្មតា, 1 = រូប NO បើកចំហពេលភ្លើងចូលបូប៊ីន
         } else if (ic.ef && condFn) {
           const isClosed = condFn(e, 0);
-          f = name.startsWith('contactorNC') ? (isClosed ? 1 : 0) : (ic.ef[isClosed ? 1 : 0] || 0);
+          f = ic.ef[isClosed ? 1 : 0] || 0;
         } else if (isCoilOrLoad && !isMotor) {
           if (name === 'coilLatch' || name === 'coilFlasher') {
-            f = state.out[e.tag] ? 1 : 0;
+            f = (state.sim && state.out[e.tag]) ? 1 : 0;
           } else {
             f = s.on ? 1 : 0;
           }
         }
         let body = cleanTextPaths(ic.fr[f] || ic.fr[0] || '', isMotor);
+
+        // រ៉េឡេការពារបាត់ហ្វាស (-U1): រាងចតុកោណកែងទាប និងត្រីកោណ Δ ចំកណ្តាល
+        if (isPhaseFail) {
+          body =
+            `<path d="M 30,30 V 0 M 90,30 V 0 M 150,30 V 0" style="fill:none;stroke:var(--ink);stroke-width:4.5"/>` +
+            `<rect x="0" y="30" width="180" height="60" rx="2" style="fill:var(--simfill);stroke:var(--ink);stroke-width:4.5"/>` +
+            `<path d="M 114,82 H 66 L 90,38 Z" style="fill:none;stroke:var(--ink);stroke-width:4.5;stroke-linejoin:miter"/>`;
+        }
+
         if (isMotor && s.on) {
           body = body.replace(/fill\s*:\s*none/gi, 'fill:var(--simfill)');
         }
-        const activeSim = (k === 'L' && e.lampColor) ? e.lampColor : simFill;
-        if (k === 'L' && s.on && activeSim !== 'var(--lamp)') {
+        const isActiveSim = state.sim && (
+          isPhaseFail ? !!(e.tag && state.out?.[e.tag]) :
+          name.startsWith('overload') ? !!(e.tag && state.tripped?.has(e.tag)) :
+          !!s.on
+        );
+        const activeSim = !isActiveSim
+          ? 'none'
+          : (k === 'L' && e.lampColor)
+            ? e.lampColor
+            : simFill;
+        if (k === 'L' && s.on && activeSim !== 'var(--lamp)' && activeSim !== 'none') {
           body = body.replace(/fill\s*:\s*var\(--lamp\)/gi, `fill:${activeSim} !important`);
         }
         let genFill = '';
         if (name === 'generator3ph' && s.on) {
-          genFill = `<circle cx="90" cy="89.82" r="67" style="fill:#fbbf24;stroke:none"/>`;
+          genFill = `<circle cx="90" cy="89.82" r="68" style="fill:rgba(16,185,129,0.28);stroke:none"/>`;
         }
         let spinOverlay = '';
         if (s.on && isMotor) {
           const mcX = ox;
           const mcY = oy;
-          const spinR = Math.min(ic.w, ic.h) * S * 0.42;
+          const spinR = Math.min(ic.w, ic.h) * 0.42;
           const speedMult = (s.spd || 1) > 1 ? 2.2 : 1;
           spinOverlay = motorSpin360(mcX, mcY, spinR, (s.a || 0) * speedMult, s.dir || 1);
         }
-        return `<g transform="${tf}" style="--simfill:${activeSim};--lamp:${activeSim}">${genFill}${body}</g>${spinOverlay}`;
+        const motLabel = isMotor
+          ? uprightText(e, name === 'motorDC' ? 'M =' : 'M 3~', ox, oy, 20, 'var(--ink)')
+          : '';
+        return `<g transform="${tf}" style="--simfill:${activeSim};--lamp:${activeSim}">${genFill}${body}</g>${motLabel}${spinOverlay}`;
       }
     };
   });
@@ -460,24 +533,28 @@ export function applyIcons(D, G, COL) {
   return report;
 }
 
-function brightSrcCol(n, col) {
-  return col || '#38bdf8';
+function brightSrcCol(ph, fallback) {
+  if (fallback) return fallback;
+  const map = {
+    L1: '#dc2626',
+    L2: '#eab308',
+    L3: '#2563eb',
+    N:  '#1e293b',
+    PE: '#16a34a',
+    P:  '#e11d48',
+    M:  '#2563eb'
+  };
+  return map[ph] || '#38bdf8';
 }
 
 function uprightText(e, txt, x, y, size, col) {
   const rotDeg = -(e?.r || 0) * 90;
   return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" ` +
-         `style="font-size:${size}px;font-weight:700;fill:${col};paint-order:stroke fill;stroke:var(--panel);stroke-width:1.5px;stroke-linejoin:round" ` +
+         `style="font-size:${size}px;font-weight:700;fill:${col};stroke:none;font-family:'Inter',Arial,sans-serif" ` +
          `transform="rotate(${rotDeg} ${x} ${y})">${txt}</text>`;
 }
 
-function pinLeftText(e, txt, x, y) {
-  if (state.opt?.pins === false || state.opt?.hideTags) return '';
-  const rotDeg = -(e?.r || 0) * 90;
-  return `<text x="${x}" y="${y}" text-anchor="end" dominant-baseline="central" class="tm-pin" ` +
-         `transform="rotate(${rotDeg} ${x} ${y})">${txt}</text>`;
-}
-
+// គូរព្រួញបង្វិលម៉ូទ័រ 360° ពណ៌ក្រហម (#ef4444) តាមទិសដៅវិល (CW / CCW)
 function motorSpin360(cx, cy, r, angleDeg, dir = 1) {
   const isCW = (dir || 1) >= 0;
   const rotDeg = ((isCW ? angleDeg : -angleDeg) * 1) % 360;
@@ -491,23 +568,20 @@ function motorSpin360(cx, cy, r, angleDeg, dir = 1) {
   const ty = isCW ? Math.cos(endAng) : -Math.cos(endAng);
   const headAng = +(Math.atan2(ty, tx) * 180 / Math.PI).toFixed(1);
   return `<g transform="rotate(${rotDeg.toFixed(1)} ${cx} ${cy})" style="pointer-events:none">` +
-         `<path d="M${x0} ${y0} A${r} ${r} 0 1 ${sweep} ${x1} ${y1}" style="fill:none;stroke:#ef4444;stroke-width:2.6;stroke-linecap:round"/>` +
-         `<polygon points="0,-4.2 8.5,0 0,4.2" transform="translate(${x1} ${y1}) rotate(${headAng})" style="fill:#ef4444;stroke:none"/>` +
+         `<path d="M${x0} ${y0} A${r} ${r} 0 1 ${sweep} ${x1} ${y1}" style="fill:none;stroke:#ef4444;stroke-width:4.5;stroke-linecap:round;opacity:.88"/>` +
+         `<polygon points="0,-7 14,0 0,7" transform="translate(${x1} ${y1}) rotate(${headAng})" style="fill:#ef4444;stroke:none"/>` +
          `</g>`;
 }
 
 function cleanTextPaths(svgStr, isMotor = false) {
-  let out = String(svgStr || '');
-  out = out.replace(/stroke-width:\s*6\b/gi, 'stroke-width:3.99;stroke-linecap:butt');
-  out = out.replace(/stroke-width:\s*3\b/gi, 'stroke-width:3;stroke-linecap:butt');
-  out = out.replace(/style="([^"]*fill:var\(--ink\)[^"]*)"/gi, (m, st) =>
-    /stroke\s*:/i.test(st) ? m : `style="${st};stroke:none"`
-  );
-  if (isMotor) {
-    out = out.replace(/<path\b[^>]*27\.85[^>]*\/?>/gi, '');
-    out = out.replace(/<path\b[^>]*73\.5\s+0\s+0\s+1\s+73\.5[^>]*\/?>/gi, '');
-    out = out.replace(/<path\b[^>]*66\.5\s+0\s+0\s+1\s+66\.5[^>]*\/?>/gi, '');
-  }
+  let out = String(svgStr || '')
+    .replace(/stroke\s*:\s*[^;"']+;?/gi, '')
+    .replace(/stroke-width\s*:\s*[^;"']+;?/gi, 'stroke-width:2;'); //កន្លែងកំណត់ទំហំ stroke លើរូប SVG
+  if (!isMotor) return out;
+  out = out.replace(/<path[^>]*style="[^"]*fill:var\(--ink\);stroke:none[^"]*"[^>]*\/>/gi, '');
+  out = out.replace(/<path[^>]*d="m 103\.32,80\.3[\s\S]*?\/>/gi, '');
+  out = out.replace(/<path[^>]*d="m 103\.32,66\.65[\s\S]*?\/>/gi, '');
+  out = out.replace(/<path[^>]*d="M 33\.83,111\.14[\s\S]*?\/>/gi, '');
   return out;
 }
 
@@ -526,7 +600,6 @@ function fitIcon(ic, targetT, G) {
     const srcPts = uniq(ic?.t);
     const dstPts = uniq(targetT);
     if (!srcPts.length || srcPts.length !== dstPts.length) return null;
-    const S = G / 60;
     const cx = ic.w / 2;
     const cy = ic.h / 2;
     const dstSet = new Set(dstPts.map(p => `${Math.round(p[0] * G)},${Math.round(p[1] * G)}`));
@@ -534,26 +607,25 @@ function fitIcon(ic, targetT, G) {
 
     for (const r of [0, 90, 270, 180]) {
       const fn = ROT[r];
-      const mapped = srcPts.map(([px, py]) => fn((px - cx) * S, (py - cy) * S));
+      const mapped = srcPts.map(([px, py]) => fn(px - cx, py - cy));
       const ox = dx0 * G - mapped[0][0];
       const oy = dy0 * G - mapped[0][1];
       const ok = mapped.every(([mx, my]) => dstSet.has(`${Math.round(mx + ox)},${Math.round(my + oy)}`));
-      if (ok) return { rot: r, ox, oy, S };
+      if (ok) return { rot: r, ox, oy, S: 1 };
     }
   } catch (_) {}
   return null;
 }
 
 function bbFor(type, t, G, ic) {
-  const S = G / 60;
   const xs = t.map(p => p[0] * G);
   const ys = t.map(p => p[1] * G);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
-  if (type === 'mot3') return [-10, -4, 50, 56];
-  if (type === 'mot1') return [-16, -4, 36, 56];
-  if (type.startsWith('lamp')) return [0, -12, 40, 12];
-  if (type.startsWith('btn') || type === 'estop' || type === 'swNO') return [minX - 6, minY - 22, maxX + 6, maxY + 10];
-  const pad = Math.max(12, Math.min(ic.w, ic.h) * S * 0.28);
+  if (type === 'mot3') return [-18, -8, 138, 168];
+  if (type === 'mot1') return [-35, -8, 95, 165];
+  if (type.startsWith('lamp')) return [-26, 0, 26, 120];
+  if (type.startsWith('btn') || type === 'estop' || type === 'swNO') return [-38, 0, 28, 120];
+  const pad = Math.max(24, Math.min(ic.w, ic.h) * 0.25);
   return [minX - pad, minY - pad, maxX + pad, maxY + pad];
 }

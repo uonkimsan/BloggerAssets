@@ -232,8 +232,8 @@ export function makeHops(wires, termKeys) {
   };
 }
 
-// path SVG របស់ polyline៖ ជ្រុងកែងមូល (R) + ដៃលោតពាក់កណ្ដាលរង្វង់ (HR) នៅចំណុចកាត់
-export function polyPath(pts, hops, G = 20, R = 6, HR = 6) {
+// path SVG របស់ polyline៖ ជ្រុងកែងមូល (R) + ដៃលោតពាក់កណ្ដាលរង្វង់ (HR) នៅចំណុចកាត់ (ខ្នាត G = 30)
+export function polyPath(pts, hops, G = 30, R = 10, HR = 10) {
   const P = pts.map(p => [p[0] * G, p[1] * G]), n = P.length - 1;
   let d = `M${P[0][0]} ${P[0][1]}`;
   for (let i = 0; i < n; i++) {
