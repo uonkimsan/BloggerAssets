@@ -57,10 +57,16 @@
 
   <footer id="statusbar"></footer>
 
-  <div id="bd" hidden data-a="close"></div>
+   <div id="bd" hidden data-a="close"></div>
 
   <aside id="lib" hidden>
-    <div id="libh"><select id="cat"></select></div>
+    <div id="libh">
+      <select id="cat"></select>
+      <div class="lib-search-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input id="q" type="search" placeholder="ស្វែងរកឧបករណ៍ (Search)..." autocomplete="off">
+      </div>
+    </div>
     <div id="grid"></div>
   </aside>
 
@@ -89,6 +95,6 @@
   </div>
 
   <input type="file" id="mcc-input" accept=".mcc,application/json" hidden>
-  <script type="module" src="js/main.js?v=1007"></script>
+  <script type="module" src="js/main.js?v=1009"></script>
 </body>
 </html>
