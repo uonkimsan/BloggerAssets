@@ -478,34 +478,16 @@ function sheet() {
       <div style="font-weight:700;font-size:14px;color:var(--accent)">${esc(e.tag ? (e.tag.startsWith('-') ? e.tag : '-' + e.tag) + ' ' : '')}${esc(d.nm)} ${e.locked ? '🔒' : ''}</div>
       <div style="font-size:11px;color:var(--muted)">${esc(catLabel)} • ${totalCount} terminals</div>
     </div>`;
-if (d.pre !== undefined || d.tm) {
-    const parsedTag = splitIecTag(e.tag);
-    const curTagFont = e.tagFont || "'Inter', 'Noto Sans Khmer', sans-serif";
-    const curTagSize = e.tagSize ?? 18;
-    const curTagCol = e.tagColor || '#38bdf8';
-    const tagFontOpts = [
-      ["'Inter', 'Noto Sans Khmer', sans-serif", "លំនាំដើម (Inter / Khmer)"],
-      ["'Noto Sans Khmer', sans-serif", "Noto Sans Khmer"],
-      ["'Khmer OS Battambang', sans-serif", "Khmer OS Battambang"],
-      ["'Khmer OS Muol Light', serif", "Khmer OS Muol Light"],
-      ["'Khmer OS Siemreap', sans-serif", "Khmer OS Siemreap"],
-      ["'Kantumruy Pro', sans-serif", "Kantumruy Pro"],
-      ["'Moul', serif", "Moul (អក្សរមូល)"],
-      ["'JetBrains Mono', monospace", "JetBrains Mono (Code)"]
-    ].map(([val, lbl]) => `<option value="${esc(val)}" ${curTagFont === val ? 'selected' : ''}>${lbl}</option>`).join('');
 
+  if (d.pre !== undefined || d.tm) {
+    const parsedTag = splitIecTag(e.tag);
     html += `<div class="prop-card"><div class="prop-sec-lbl">ស្លាកសម្គាល់ IEC 81346 & ការកំណត់</div>`;
     if (d.pre !== undefined) {
       html +=
         `<div class="iec-tag-row">
-          <div class="prop-field"><span>Prefix</span><input id="tg-pre" value="${esc(parsedTag.prefix)}" maxlength="100" placeholder="KM"></div>
-          <div class="prop-field"><span>#</span><input id="tg-num" value="${esc(parsedTag.num)}" maxlength="100" placeholder="1"></div>
+          <div class="prop-field"><span>Prefix</span><input id="tg-pre" value="${esc(parsedTag.prefix)}" maxlength="5" placeholder="KM"></div>
+          <div class="prop-field"><span>#</span><input id="tg-num" value="${esc(parsedTag.num)}" maxlength="4" placeholder="1"></div>
           <button type="button" class="b pri" id="tg-apply" style="height:31px">Apply</button>
-        </div>
-        <div class="prop-field" style="margin-top:4px"><span>ពុម្ពអក្សរ Tag (Font)</span><select id="tg-font">${tagFontOpts}</select></div>
-        <div class="prop-grid2" style="margin-top:4px">
-          <div class="prop-field"><span>ទំហំអក្សរ (px)</span><input id="tg-size" type="number" min="8" max="72" step="1" value="${curTagSize}"></div>
-          <div class="prop-field"><span>ពណ៌អក្សរ Tag</span><div style="display:flex;gap:4px;align-items:center"><input id="tg-col" type="color" value="${esc(curTagCol)}" style="height:31px;padding:2px;flex:1">${e.tagColor ? `<button type="button" class="b" id="tg-col-reset" style="padding:4px 7px;font-size:11px">ដើម</button>` : ''}</div></div>
         </div>`;
     }
     if (d.tm) {
