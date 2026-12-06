@@ -105,7 +105,7 @@ export function draw() {
 
     if (state.sel == e.id) {
       const [b0, b1, b2, b3] = d.bb;
-      h += `<g transform="translate(${e.x * G} ${e.y * G}) rotate(${e.r * 90})"><rect x="${b0 - 6}" y="${b1 - 6}" width="${b2 - b0 + 12}" height="${b3 - b1 + 12}" rx="8" class="sel-box"/></g>`;
+      h += `<g transform="translate(${e.x * G} ${e.y * G}) rotate(${e.r * 90})" class="${state.sel == e.id ? 'sel' : ''}">${d.d(e, st)}</g>`;
     }
 
     h += `<g transform="translate(${e.x * G} ${e.y * G}) rotate(${e.r * 90})" class="${state.sel == e.id ? 'sel' : ''}">${d.d(e, st)}</g>`;
@@ -129,16 +129,18 @@ export function draw() {
       const isVerticalPins = d.t.length >= 2 && Math.abs(d.t[0][0] - d.t[d.t.length - 1][0]) < 0.01 && Math.abs(d.t[0][1] - d.t[d.t.length - 1][1]) > 0.5;
       const isVerticalPart = isVerticalPins ? (e.r % 2 === 0) : (e.r % 2 === 1 || d.t.length >= 3 || e.type.startsWith('mot'));
       const lockBadge = e.locked ? ' 🔒' : '';
-      const tSize = Math.min(72, Math.max(8, Number(e.tagSize ?? 18)));
-      const tFont = e.tagFont ? `font-family:${esc(e.tagFont)};` : '';
-      const tCol = e.tagColor ? `fill:${esc(e.tagColor)};` : '';
-      const tagStyle = `font-size:${tSize}px;${tFont}${tCol}`;
-      if (isVerticalPart) {
+
+      // ពិនិត្យមើលថាតើជើង Terminal ស្ថិតនៅចំហៀងឆ្វេង-ស្តាំ (ឧ. ពេលបង្វិលឧបករណ៍ផ្តេក e.r = 1 ឬ 3)
+      const rotPts = d.t.map(([px, py]) => rot(px, py, e.r));
+      const spanX = rotPts.length ? (Math.max(...rotPts.map(p => p[0])) - Math.min(...rotPts.map(p => p[0]))) : 0;
+      const spanY = rotPts.length ? (Math.max(...rotPts.map(p => p[1])) - Math.min(...rotPts.map(p => p[1]))) : 0;
+      const hasSidePins = (e.r % 2 === 1) && (spanX >= spanY);
+
+      if (isVerticalPart && !hasSidePins) {
         const hasActuatorLeft = /btn|button|estop|emergency|roller|sw/i.test(e.type);
         let anchorX = e.x * G + minX;
         let centerY = midY;
-        if (d.t.length >= 1) {
-          const rotPts = d.t.map(([px, py]) => rot(px, py, e.r));
+        if (rotPts.length >= 1) {
           const pMinY = Math.min(...rotPts.map(p => p[1])) * G;
           const pMaxY = Math.max(...rotPts.map(p => p[1])) * G;
           anchorX = e.x * G + Math.min(...rotPts.map(p => p[0])) * G;
@@ -146,7 +148,8 @@ export function draw() {
             centerY = (pMinY + pMaxY) / 2;
           }
         }
-        const tagGap = hasActuatorLeft ? 73 : 68; // បង្កើនគម្លាតអក្សរ Prefix Tag Name ឱ្យឃ្លាតពីដៃចុច ឬកង់រមៀលខាងឆ្វេង (70px សម្រាប់ប៊ូតុង/កុងតាក់, 46px សម្រាប់ឧបករណ៍ទូទៅ)
+        // បង្កើនគម្លាតអក្សរ Tag ឱ្យឃ្លាតពីដៃចុច ឬកង់រមៀលខាងឆ្វេង (70px សម្រាប់ប៊ូតុង/កុងតាក់, 46px សម្រាប់ឧបករណ៍ទូទៅ)
+        const tagGap = hasActuatorLeft ? 85 : 65;
         const txX = anchorX - tagGap;
         const txY = e.y * G + centerY;
         h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" style="font-size:18px" transform="rotate(-90 ${txX} ${txY})">${label}${lockBadge}</text>`;
@@ -154,11 +157,20 @@ export function draw() {
           const tmX = txX - 20;
           h += `<text x="${tmX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-tm" style="font-size:16px" transform="rotate(-90 ${tmX} ${txY})">${timeStr}</text>`;
         }
+      } else if (hasSidePins) {
+        // ពេលបង្វិលឧបករណ៍ផ្តេក (ជើងនៅឆ្វេង-ស្តាំ)៖ ដាក់ Tag នៅខាងក្រោមឧបករណ៍ (ឧ. -G1 នៅខាងក្រោមរង្វង់)
+        const centerX = (minX + maxX) / 2;
+        const txX = e.x * G + centerX;
+        const txY = e.y * G + maxY + 24;
+        h += `<text x="${txX}" y="${txY}" text-anchor="middle" class="tag-txt" style="font-size:18px">${label}${lockBadge}</text>`;
+        if (timeStr) {
+          h += `<text x="${txX}" y="${txY + 20}" text-anchor="middle" class="tag-tm" style="font-size:16px">${timeStr}</text>`;
+        }
       } else {
+        // ឧបករណ៍ផ្តេកលំនាំដើម (ជើងនៅលើ-ក្រោម)៖ ដាក់ Tag នៅខាងលើឧបករណ៍
         let centerX = (minX + maxX) / 2;
         let anchorY = minY;
-        if (d.t.length >= 1) {
-          const rotPts = d.t.map(([px, py]) => rot(px, py, e.r));
+        if (rotPts.length >= 1) {
           centerX = ((Math.min(...rotPts.map(p => p[0])) + Math.max(...rotPts.map(p => p[0]))) / 2) * G;
           anchorY = Math.min(...rotPts.map(p => p[1])) * G;
         }
@@ -177,19 +189,16 @@ export function draw() {
       if (!state.sim) h += `<rect class="tm" x="${a * G - 4}" y="${b * G - 4}" width="8" height="8" rx="1"/>`;
       const pn = pinOf(e, idx);
       if (state.opt.pins && pn) {
-        if (d.k === 'S') {
-          if (e.r === 3) {
-            h += `<text x="${a * G}" y="${b * G - 14}" text-anchor="middle" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
-          } else {
-            h += `<text x="${a * G + 10}" y="${b * G}" text-anchor="start" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
-          }
+        // ពិនិត្យទិសដៅរបស់ជើង Terminal បន្ទាប់ពីបង្វិល (e.r = 0, 1, 2, 3)
+        // ប្រសិនបើឧបករណ៍បង្វិលផ្តេក (e.r === 1 ឬ 3) ដាក់លេខជើងនៅខាងលើជើង (y - 14) ដើម្បីកុំឱ្យប៉ះខ្សែផ្តេក
+        const isHorizPin = (e.r % 2 === 1);
+        if (isHorizPin) {
+          h += `<text x="${a * G}" y="${b * G - 14}" text-anchor="middle" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
         } else if (d.k === 'P' || d.k === 'T' || d.k === 'M') {
-          if (e.r === 1 || e.r === 3) {
-            h += `<text x="${a * G}" y="${b * G - 14}" text-anchor="middle" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
-          } else {
-            h += `<text x="${a * G - 10}" y="${b * G}" text-anchor="end" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
-          }
+          // ឧបករណ៍កម្លាំងឈរ (Breaker, Contactor, Motor): ដាក់លេខជើងនៅខាងឆ្វេងជើង (x - 10)
+          h += `<text x="${a * G - 10}" y="${b * G}" text-anchor="end" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
         } else {
+          // ឧបករណ៍បញ្ជា និងប្រភពភ្លើងឈរ (Source, Coil, Contact, Lamp): ដាក់លេខជើងនៅខាងស្តាំជើង (x + 10)
           h += `<text x="${a * G + 10}" y="${b * G}" text-anchor="start" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
         }
       }

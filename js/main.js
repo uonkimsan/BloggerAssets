@@ -485,8 +485,8 @@ function sheet() {
     if (d.pre !== undefined) {
       html +=
         `<div class="iec-tag-row">
-          <div class="prop-field"><span>Prefix</span><input id="tg-pre" value="${esc(parsedTag.prefix)}" maxlength="5" placeholder="KM"></div>
-          <div class="prop-field"><span>#</span><input id="tg-num" value="${esc(parsedTag.num)}" maxlength="4" placeholder="1"></div>
+          <div class="prop-field"><span>Prefix</span><input id="tg-pre" value="${esc(parsedTag.prefix)}" maxlength="50" placeholder="KM"></div>
+          <div class="prop-field"><span>#</span><input id="tg-num" value="${esc(parsedTag.num)}" maxlength="50" placeholder="1"></div>
           <button type="button" class="b pri" id="tg-apply" style="height:31px">Apply</button>
         </div>`;
     }
@@ -604,12 +604,13 @@ function sheet() {
   body.innerHTML = html;
   bindTagSearchBox();
 
-  // ភ្ជាប់ Event កែប្រែ Prefix, លេខរៀង (#), ប៊ូតុង Apply និង IEC Prefix Chips
+ // ភ្ជាប់ Event កែប្រែ Prefix, លេខរៀង (#), ប៊ូតុង Apply, ពុម្ពអក្សរ, ទំហំ និងពណ៌ Tag
   const tgPre = Q('#tg-pre');
   const tgNum = Q('#tg-num');
   const tgApply = Q('#tg-apply');
   const applyTagInputs = () => {
     if (!tgPre) return;
+    // ស្តង់ដារ IEC Prefix ប្រើអក្សរឡាតាំង A-Z ហើយអាចបន្ថែមលេខ/អក្សរបញ្ជាក់សរុបដល់ 50 តួអក្សរ
     const pre = tgPre.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     let num = tgNum ? tgNum.value.trim() : '';
     if (pre && !num) {
@@ -617,7 +618,7 @@ function sheet() {
       if (tgNum) tgNum.value = num;
     }
     const prevTag = e.tag;
-    const candidateTag = (pre + num).slice(0, 8);
+    const candidateTag = (pre + num).slice(0, 50); //អក្សរបញ្ជាក់សរុបដល់ 50 តួអក្សរ
     const dupEl = findDuplicateTagEl(candidateTag, e.id);
     push();
     if (dupEl) {

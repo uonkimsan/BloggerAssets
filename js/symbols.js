@@ -486,12 +486,12 @@ export function applyIcons(D, G, COL) {
         }
         let body = cleanTextPaths(ic.fr[f] || ic.fr[0] || '', isMotor);
 
-        // រ៉េឡេការពារបាត់ហ្វាស (-U1): រាងចតុកោណកែងទាប និងត្រីកោណ Δ ចំកណ្តាល
+        // រ៉េឡេការពារបាត់ហ្វាស (-U1): ប្រើកម្រាស់បន្ទាត់ stroke-width:4.5 ឱ្យស្មើឧបករណ៍ផ្សេងៗ និងអាចប្តូរពណ៌ពេល Select
         if (isPhaseFail) {
           body =
-            `<path d="M 30,30 V 0 M 90,30 V 0 M 150,30 V 0" style="fill:none;stroke:var(--ink);stroke-width:4.5"/>` +
-            `<rect x="0" y="30" width="180" height="60" rx="2" style="fill:var(--simfill);stroke:var(--ink);stroke-width:4.5"/>` +
-            `<path d="M 114,82 H 66 L 90,38 Z" style="fill:none;stroke:var(--ink);stroke-width:4.5;stroke-linejoin:miter"/>`;
+            `<path d="M 30,30 V 0 M 90,30 V 0 M 150,30 V 0" style="fill:none;stroke-width:4.5"/>` +
+            `<rect x="0" y="30" width="180" height="60" rx="2" style="fill:var(--simfill);stroke-width:4.5"/>` +
+            `<path d="M 114,82 H 66 L 90,38 Z" style="fill:none;stroke-width:4.5;stroke-linejoin:miter"/>`;
         }
 
         if (isMotor && s.on) {
