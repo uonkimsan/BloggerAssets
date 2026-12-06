@@ -17,7 +17,7 @@ button, input, select, textarea { font: inherit; color: var(--ink); }
 /* ==========================================================================
 សំបកកម្មវិធី (js/shell.js) - Menubar, Toolbar, Dropdown & Statusbar
 ========================================================================== */
-#menubar, #statusbar { display: none; }
+#menubar { display: none; }
 
 #tb {
 display: flex;
@@ -99,6 +99,26 @@ cursor: pointer;
 #mdrop kbd { color: var(--muted); font: 12px monospace; }
 #mdrop hr { margin: 4px 0; border: 0; border-top: 1px solid var(--grid); }
 
+/* របារព័ត៌មានខាងក្រោម (#statusbar) បង្ហាញទាំងលើកុំព្យូទ័រ ថេប្លេត និងទូរស័ព្ទ */
+#statusbar {
+display: flex;
+align-items: center;
+gap: 14px;
+flex: none;
+height: 24px;
+padding: 0 8px;
+background: var(--panel);
+border-top: 1px solid var(--grid);
+color: var(--muted);
+font-size: 11px;
+white-space: nowrap;
+overflow-x: auto;
+scrollbar-width: none;
+z-index: 20;
+}
+#statusbar::-webkit-scrollbar { display: none; }
+#statusbar b { color: var(--on); font-weight: 600; }
+
 @media (min-width: 900px) {
 #menubar {
 display: flex;
@@ -136,19 +156,11 @@ font-weight: 600;
 #tb button span,
 #tb button.mo { display: none; }
 #statusbar {
-display: flex;
-align-items: center;
 gap: 24px;
-flex: none;
 height: 26px;
 padding: 0 12px;
-background: var(--panel);
-border-top: 1px solid var(--grid);
-color: var(--muted);
 font-size: 12px;
-z-index: 20;
 }
-#statusbar b { color: var(--on); font-weight: 600; }
 }
 
 /* ==========================================================================
@@ -422,27 +434,6 @@ background: var(--panel);
 color: var(--ink);
 font-size: 13px;
 }
-.prop-field {
-display: flex;
-flex-direction: column;
-gap: 4px;
-min-width: 0;
-}
-.prop-field span {
-font-size: 11px;
-color: var(--muted);
-}
-.prop-field input,
-.prop-field select {
-width: 100%;
-min-width: 0;
-padding: 6px 8px;
-border-radius: 6px;
-border: 1px solid var(--grid);
-background: var(--panel);
-color: var(--ink);
-font-size: 13px;
-}
 .prop-actions {
 display: grid;
 grid-template-columns: repeat(2, 1fr);
@@ -535,22 +526,32 @@ box-shadow: 0 0 0 1px var(--accent);
 /* ==========================================================================
 ផ្ទាំងម៉ឺនុយ និងបណ្ណាល័យឧបករណ៍ (Left Sidebars)
 ========================================================================== */
-#menu, #lib {
+#menu {
 position: fixed; top: 0; bottom: 0; left: 0; width: min(340px, 90vw);
 z-index: 35; background: var(--panel); box-shadow: 4px 0 20px #0005;
 display: flex; flex-direction: column;
 }
+
+/* ផ្ទាំងបណ្ណាល័យ (#lib) នៅក្នុង #wrap មាន top/bottom ស្មើផ្ទាំង Properties (#sheet) 100% */
 #lib {
-top: 75px;
-z-index: 22;
-border-right: 1px solid var(--grid);
+position: absolute;
+top: 85px !important;
+bottom: 54px;
+left: 10px;
+width: min(310px, calc(100vw - 72px));
+z-index: 24;
+background: var(--panel);
+border: 1px solid var(--grid);
+border-radius: 12px;
+box-shadow: 8px 10px 28px rgba(0, 0, 0, 0.35);
+display: flex;
+flex-direction: column;
+overflow: hidden;
 }
-@media (min-width: 900px) {
-#lib {
-top: 76px;
-bottom: 26px;
+#lib[hidden] {
+display: none !important;
 }
-}
+
 #bd { position: fixed; inset: 0; background: #0006; z-index: 21; backdrop-filter: blur(1px); }
 .mh {
 background: linear-gradient(135deg, #059669, #0284c7); color: #fff;
@@ -567,20 +568,67 @@ font-weight: 600; cursor: pointer; border-bottom: 1px solid var(--bg);
 #menu button:hover,
 #menu button:active { background: var(--bg); }
 
-#libh { padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 10px; border-bottom: 1px solid var(--grid); background: var(--bg); }
-#cat { width: 100%; font-weight: 600; padding: 8px; }
-#grid {
-flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr);
-gap: 8px; padding: 10px 12px 24px; align-content: start;
+/* ផ្នែកក្បាលបណ្ណាល័យ៖ ប្រអប់ស្វែងរក (#q) និងប្រភេទ (#cat) */
+#libh, .lib-head {
+display: flex;
+flex-direction: column;
+gap: 6px;
+padding: 10px;
+border-bottom: 1px solid var(--grid);
+background: color-mix(in srgb, var(--bg) 60%, var(--panel));
+flex-shrink: 0;
 }
-@media (max-width: 899px) {
+.lib-search-wrap {
+position: relative;
+display: flex;
+align-items: center;
+}
+.lib-search-wrap svg {
+position: absolute;
+left: 9px;
+width: 14px;
+height: 14px;
+color: var(--muted);
+pointer-events: none;
+}
+#q {
+width: 100%;
+height: 32px;
+padding: 4px 10px 4px 28px;
+border-radius: 7px;
+border: 1px solid var(--grid);
+background: var(--panel);
+color: var(--ink);
+font-size: 12px;
+outline: none;
+}
+#q:focus {
+border-color: var(--accent);
+}
+#cat {
+width: 100%;
+font-weight: 600;
+padding: 6px 8px;
+border-radius: 7px;
+border: 1px solid var(--grid);
+background: var(--panel);
+color: var(--ink);
+font-size: 12px;
+}
+
+#grid {
+flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr);
+gap: 8px; padding: 10px 10px 16px; align-content: start;
+}
+/ ប្រើលើទូរស័ព្ទ និងថេប្លេត (iPad / Android Tablet) បង្ហាញបណ្ណាល័យឧបករណ៍ ២ ជួរឈរ /
+@media (max-width: 1199px), (pointer: coarse) {
 #lib {
 width: min(215px, 60vw);
 }
 #grid {
 grid-template-columns: repeat(2, 1fr);
 gap: 6px;
-padding: 8px 8px 24px;
+padding: 8px 8px 16px;
 }
 }
 .tile {
@@ -655,11 +703,11 @@ svg .tm-pin {
 fill: var(--pin, var(--muted));
 stroke: none !important;
 paint-order: fill !important;
-font-size: 9.5px;
+font-size: 10px;
 font-weight: 700;
 }
 
-svg .body.on { fill: var(--on); fill-opacity: .25; stroke: var(--on); }
+svg .body.on { fill: var(--on); fill-opacity: .80; stroke: var(--on); }
 svg .body.lamp { fill: var(--lamp); stroke: var(--lamp); }
 svg .body.lamp-run { fill: #10b981; }
 svg .body.lamp-stop { fill: #ef4444; }
