@@ -8,11 +8,16 @@
 html, body {
 margin: 0; height: 100%; overflow: hidden;
 display: flex; flex-direction: column;
-background: var(--bg); color: var(--ink);
-font: 14px/1.4 'Noto Sans Khmer', system-ui, sans-serif;
+background: var(--bg); color: var(--body-ink, var(--ink));
+font-family: var(--app-font, 'Noto Sans Khmer', system-ui, sans-serif);
+font-size: var(--app-font-size, 14px);
+font-weight: var(--app-font-weight, 400);
+font-style: var(--app-font-style, normal);
+text-decoration: var(--app-text-dec, none);
+line-height: 1.4;
 }
 
-button, input, select, textarea { font: inherit; color: var(--ink); }
+button, input, select, textarea { font: inherit; color: var(--body-ink, var(--ink)); }
 
 /* ==========================================================================
 សំបកកម្មវិធី (js/shell.js) - Menubar, Toolbar, Dropdown & Statusbar
@@ -840,4 +845,47 @@ color: #4ade80;
 .tm-badge.miss {
 background: rgba(245, 158, 11, 0.18);
 color: #fbbf24;
+}
+/* ក្រឡាពណ៌ប្រភពភ្លើង ២ ជួរឈរ */
+.set-clr-grid {
+display: grid;
+grid-template-columns: repeat(2, 1fr);
+gap: 8px;
+}
+.set-clr-card {
+display: flex;
+flex-direction: column;
+gap: 6px;
+padding: 9px 10px;
+background: var(--bg);
+border: 1px solid var(--grid);
+border-radius: 9px;
+cursor: pointer;
+}
+.set-clr-card:hover { border-color: var(--accent); }
+.set-clr-card span { font-size: 12px; font-weight: 600; }
+.set-clr-pill {
+display: flex;
+align-items: center;
+gap: 8px;
+}
+.set-clr-pill input[type=color] {
+width: 30px;
+height: 24px;
+border-radius: 6px;
+padding: 0;
+border: 1px solid var(--grid);
+cursor: pointer;
+}
+.set-clr-pill code {
+font-size: 11px;
+color: var(--muted);
+font-family: 'JetBrains Mono', monospace;
+}
+.set-foot {
+margin-top: 12px;
+padding-top: 10px;
+border-top: 1px solid var(--grid);
+display: flex;
+justify-content: flex-start;
 }
