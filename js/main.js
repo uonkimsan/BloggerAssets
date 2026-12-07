@@ -1399,6 +1399,18 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
 
+   // អនុញ្ញាតឱ្យបង្វិលកង់ Mouse លើរបារឧបករណ៍ (#tb) និងរបារព័ត៌មាន (#statusbar) ពេលប្រើកុំព្យូទ័រទម្រង់បញ្ឈរ
+  ['#tb', '#statusbar'].forEach(sel => {
+    const bar = Q(sel);
+    if (!bar) return;
+    bar.addEventListener('wheel', ev => {
+      if (Math.abs(ev.deltaY) > Math.abs(ev.deltaX) && bar.scrollWidth > bar.clientWidth) {
+        ev.preventDefault();
+        bar.scrollLeft += ev.deltaY;
+      }
+    }, { passive: false });
+  });
+
   svg.onwheel = ev => { ev.preventDefault(); zoomAt(ev.clientX, ev.clientY, ev.deltaY < 0 ? 1.15 : 1 / 1.15); draw(); };
 
   const mccInput = Q('#mcc-input');
