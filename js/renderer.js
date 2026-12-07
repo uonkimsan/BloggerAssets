@@ -89,6 +89,16 @@ export function draw() {
   });
   Object.keys(deg).forEach(k => { if (deg[k] > 2) { const [x, y] = k.split(','); h += `<circle class="dot" cx="${x * G}" cy="${y * G}" r="4.8" style="fill:${col(k)}"/>`; } });
 
+  
+  // រចនាបថអក្សរពីការកំណត់ទូទៅ (Settings: Font Family, Size, Bold, Italic, Underline)
+  const tagFontSize = Math.min(36, Math.max(10, Number(state.opt.tagSize) || 18));
+  const tagFontFamily = state.opt.fontFamily || "'Noto Sans Khmer', system-ui, sans-serif";
+  const tagFontWeight = state.opt.fontBold === false ? '400' : '700';
+  const tagFontStyle = state.opt.fontItalic ? 'italic' : 'normal';
+  const tagTextDec = state.opt.fontUnderline ? 'underline' : 'none';
+  const tagCss = `font-size:${tagFontSize}px;font-family:${tagFontFamily};font-weight:${tagFontWeight};font-style:${tagFontStyle};text-decoration:${tagTextDec}`;
+  const pinCss = `font-size:${Math.max(11, Math.round(tagFontSize * 0.82))}px;font-family:${tagFontFamily};font-weight:${tagFontWeight};font-style:${tagFontStyle}`;
+  
   // គូរឧបករណ៍នីមួយៗ ឈ្មោះសម្គាល់ (Tag) និងលេខជើង (Pins)
   state.els.forEach(e => {
     const d = D[e.type];
