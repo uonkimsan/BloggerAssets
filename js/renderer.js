@@ -311,7 +311,7 @@ export function fitScreen() {
     maxY = Math.max(maxY, (e.y + 4) * G);
   });
   const r = svg.getBoundingClientRect();
-  const k = Math.min(1.0, Math.max(0.25, Math.min((r.width || 800) / (maxX - minX + 120), (r.height || 600) / (maxY - minY + 140))));
+  const k = Math.min(1.0, Math.max(0.1, Math.min((r.width || 800) / (maxX - minX + 120), (r.height || 600) / (maxY - minY + 140))));
   state.v.k = k;
   state.v.x = (minX + maxX) / 2 - ((r.width || 800) / k) / 2;
   state.v.y = (minY + maxY) / 2 - ((r.height || 600) / k) / 2;

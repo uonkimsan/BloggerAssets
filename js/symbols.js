@@ -57,10 +57,10 @@ const COMPONENT_META = {
   sourceGnd:        { k: 'S', nm: 'ខ្សែដី PE (Grounding)' },
   sourcePlus:       { k: 'S', nm: 'ប្រភពវិជ្ជមាន (+ DC)' },
   sourceNegative:   { k: 'S', nm: 'ប្រភពអវិជ្ជមាន (− DC)' },
-  sourceL1L2L3:     { k: 'S', nm: 'ប្រភព 3 ហ្វាស (L1-L2-L3)' },
-  sourceL1L2L3N:    { k: 'S', nm: 'ប្រភព 3 ហ្វាស+N (L1-L2-L3-N)' },
+  sourceL1L2L3:     { k: 'S', nm: 'ប្រភព 3 ហ្វា (L1-L2-L3)' },
+  sourceL1L2L3N:    { k: 'S', nm: 'ប្រភព 3 ហ្វា+N (L1-L2-L3-N)' },
   battery:          { k: 'S', nm: 'អាគុយ (Battery DC)' },
-  generator3ph:     { k: 'S', nm: 'ម៉ាស៊ីនភ្លើង 3 ហ្វាស (Generator)' },
+  generator3ph:     { k: 'S', nm: 'ម៉ាស៊ីនភ្លើង 3 ហ្វា (Generator)' },
   powerSupply:      { k: 'S', nm: 'ប្រភពបំប្លែងភ្លើង (Power Supply 8P)' },
   powerSupply2:     { k: 'S', nm: 'ប្រភពបំប្លែងភ្លើង (Power Supply 4P)' },
 
@@ -99,7 +99,7 @@ const COMPONENT_META = {
   overload1p:       { k: 'P', nm: 'រ៉េឡេកម្ដៅ 1P (Overload 1P)' },
   overload2p:       { k: 'P', nm: 'រ៉េឡេកម្ដៅ 2P (Overload 2P)' },
   overload3p:       { k: 'P', nm: 'រ៉េឡេកម្ដៅ 3P (Overload 3P)' },
-  phaseFailure:     { k: 'P', nm: 'រ៉េឡេការពារបាត់ហ្វាស (Phase Failure)' },
+  phaseFailure:     { k: 'P', nm: 'រ៉េឡេការពារបាត់ហ្វា (Phase Failure)' },
 
   // ៣. ប៊ូតុង និងកុងតាក់ (Buttons & Switches - W)
   buttonNO:         { k: 'W', nm: 'ប៊ូតុងចុច NO (Push Button NO)' },
@@ -164,8 +164,8 @@ const COMPONENT_META = {
   ring:             { k: 'L', nm: 'កណ្តឹងរោទិ៍ Bell Ring' },
 
   // ៨. ម៉ូទ័រ (Motors - M)
-  motor1ph:         { k: 'M', nm: 'ម៉ូទ័រ 1 ហ្វាស (1-Phase Motor)' },
-  motor3ph:         { k: 'M', nm: 'ម៉ូទ័រ 3 ហ្វាស (3-Phase Motor)' },
+  motor1ph:         { k: 'M', nm: 'ម៉ូទ័រ 1 ហ្វា (1-Phase Motor)' },
+  motor3ph:         { k: 'M', nm: 'ម៉ូទ័រ 3 ហ្វា (3-Phase Motor)' },
   motorStarDelta:   { k: 'M', nm: 'ម៉ូទ័រផ្កាយ-ត្រីកោណ (Star/Delta)' },
   motorDhalander:   { k: 'M', nm: 'ម៉ូទ័រ 2 ល្បឿន Dahlander' },
   motorTwoSpeeds:   { k: 'M', nm: 'ម៉ូទ័រ 2 ល្បឿន Two Speeds' },
@@ -486,7 +486,7 @@ export function applyIcons(D, G, COL) {
         }
         let body = cleanTextPaths(ic.fr[f] || ic.fr[0] || '', isMotor);
 
-        // រ៉េឡេការពារបាត់ហ្វាស (-U1): ប្រើកម្រាស់បន្ទាត់ stroke-width:4.5 ឱ្យស្មើឧបករណ៍ផ្សេងៗ និងអាចប្តូរពណ៌ពេល Select
+        // រ៉េឡេការពារបាត់ហ្វា (-U1): ប្រើកម្រាស់បន្ទាត់ stroke-width:4.5 ឱ្យស្មើឧបករណ៍ផ្សេងៗ និងអាចប្តូរពណ៌ពេល Select
         if (isPhaseFail) {
           body =
             `<path d="M 30,30 V 0 M 90,30 V 0 M 150,30 V 0" style="fill:none;stroke-width:4.5"/>` +
@@ -522,9 +522,25 @@ export function applyIcons(D, G, COL) {
           const speedMult = (s.spd || 1) > 1 ? 2.2 : 1;
           spinOverlay = motorSpin360(mcX, mcY, spinR, (s.a || 0) * speedMult, s.dir || 1);
         }
-        const motLabel = isMotor
-          ? uprightText(e, name === 'motorDC' ? 'M =' : 'M 3~', ox, oy, 20, 'var(--ink)')
-          : '';
+       // អក្សរបញ្ជាក់ប្រភេទម៉ូទ័រនៅខាងក្នុងរង្វង់ដូច Simurelay (Star/Delta, Two Speeds, Dahlander)
+        let motLabel = '';
+        if (isMotor && name !== 'motorDC') {
+          const subMap = {
+            motorStarDelta: 'Star/Delta',
+            motorTwoSpeeds: 'Two Speeds',
+            motorDhalander: 'Dahlander'
+          };
+          const sub = subMap[name];
+          if (sub) {
+            const rotDeg = -(e?.r || 0) * 90;
+            motLabel = `<g transform="rotate(${rotDeg} ${ox} ${oy})">` +
+              `<text x="${ox}" y="${oy - 10}" text-anchor="middle" dominant-baseline="central" style="font-size:21px;font-weight:700;fill:var(--ink);stroke:none;font-family:'Inter',Arial,sans-serif">M 3~</text>` +
+              `<text x="${ox}" y="${oy + 13}" text-anchor="middle" dominant-baseline="central" style="font-size:13px;font-weight:700;fill:var(--ink);stroke:none;font-family:'Inter',Arial,sans-serif">${sub}</text>` +
+              `</g>`;
+          } else {
+            motLabel = uprightText(e, 'M 3~', ox, oy, 22, 'var(--ink)');
+          }
+        }
         return `<g transform="${tf}" style="--simfill:${activeSim};--lamp:${activeSim}">${genFill}${body}</g>${motLabel}${spinOverlay}`;
       }
     };

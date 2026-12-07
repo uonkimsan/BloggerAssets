@@ -1294,7 +1294,7 @@ const A = {
 };
 
 function zoomAt(cx, cy, f) {
-  const svg = Q('#cv'), r = svg.getBoundingClientRect(), k = Math.min(3.5, Math.max(0.35, state.v.k * f));
+  const svg = Q('#cv'), r = svg.getBoundingClientRect(), k = Math.min(5.0, Math.max(0.1, state.v.k * f));
   const wx = state.v.x + (cx - r.left) / state.v.k, wy = state.v.y + (cy - r.top) / state.v.k;
   state.v.k = k; state.v.x = wx - (cx - r.left) / k; state.v.y = wy - (cy - r.top) / k;
   refreshShell();
