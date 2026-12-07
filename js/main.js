@@ -11,6 +11,7 @@ import { rerouteMoved, dragSegment, netSig, cleanWires, occupied, startMove, pla
 import { load as loadSettings, apply as applySettings, settingsUI, bindSettings, capture, save as saveSettings } from './settings.js';
 import { initShell, setRunUi, toggleLang, toggleTheme, keysHelp, refresh as refreshShell } from './shell.js';
 import { LIBRARY_CATEGORIES, LIBRARY_ITEMS, applyLibraryConfig } from './library.js';
+import { playSfx, resetSoundState } from './sound.js';
 
 const vib = (ms = 12) => { if (state.opt.vibrate && navigator.vibrate) navigator.vibrate(ms); };
 
@@ -271,6 +272,7 @@ function run() {
     state.tm = setInterval(tick, 50);
   } else {
     clearInterval(state.tm);
+    resetSoundState();
     state.live = null;
     state.out = {};
     state.acc = {};
@@ -1448,23 +1450,33 @@ window.addEventListener('DOMContentLoaded', () => {
           vib(); sheet(); draw(); return;
         }
         if (tpName === 'ol3' || tpName === 'olnc' || tpName === 'olno' || tpName.startsWith('ic_overload')) {
-          state.tripped.has(e.tag) ? state.tripped.delete(e.tag) : state.tripped.add(e.tag); vib(); tick(); return;
+          const willTrip = !state.tripped.has(e.tag);
+          willTrip ? state.tripped.add(e.tag) : state.tripped.delete(e.tag);
+          playSfx(willTrip ? 'mcbTrip' : 'mcbOn', 0.75);
+          vib(); tick(); return;
         }
-        if (tpName === 'ic_switch3p' || tpName === 'ic_switch3p0') {
+       if (tpName === 'ic_switch3p' || tpName === 'ic_switch3p0') {
           state.genSel = (state.genSel === e.id) ? null : e.id;
           state.multiPos = state.multiPos || {};
           if (state.multiPos[e.id] === undefined) state.multiPos[e.id] = 0;
+          playSfx('toggle', 0.65);
           vib(); tick(); sheet(); return;
         }
         if (tpName.startsWith('btn') || tpName.startsWith('ic_button')) {
-          state.pressed.add(e.id); vib(); tick(); return;
+          state.pressed.add(e.id);playSfx('btnOn', 0.7); vib(); tick(); return;
         }
         const edef = D[e.type];
         if (edef && (edef.k === 'W' || edef.k === 'P') && edef.c) {
-          state.tog.has(e.id) ? state.tog.delete(e.id) : state.tog.add(e.id);
-          vib();
-          tick();
-          return;
+          const willClose = !state.tog.has(e.id);
+          willClose ? state.tog.add(e.id) : state.tog.delete(e.id);
+          if (edef.k === 'P') {
+            playSfx(willClose ? 'mcbOn' : 'mcbOff', 0.75);
+          } else if (tpName.includes('roller')) {
+            playSfx('limit', 0.65);
+          } else {
+            playSfx('toggle', 0.65);
+          }
+          vib(); tick(); return;
         }
       }
       if (state.genSel != null) {
@@ -1542,7 +1554,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     if (m && m.k == 'drag' && m.pushed) fixWires();
     state.guides = null;
-    state.mode = null; if (state.sim && state.pressed.size) { state.pressed.clear(); tick(); }
+    state.mode = null; if (state.sim && state.pressed.size) { state.pressed.clear();playSfx('btnOff', 0.6); tick(); }
     draw();
   };
 

@@ -5,6 +5,7 @@
 import { state, Q } from './state.js';
 import { D, tp } from './components.js';
 import { draw } from './renderer.js';
+import { syncSimulationSounds } from './sound.js';
 
 // គណនាចរន្តអគ្គិសនីក្នុងសៀគ្វីទាំងមូល
 export function solve() {
@@ -369,7 +370,7 @@ export function tick() {
   if (state.els.some(e => D[e.type] && D[e.type].ld && r.en(e) && !r.short)) {
     state.ang = (state.ang + dt * 360) % 360;
   }
-
+  syncSimulationSounds(r);
   draw();
   stat();
 }

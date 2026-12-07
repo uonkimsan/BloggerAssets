@@ -6,6 +6,7 @@ import { state, Q, esc } from './state.js';
 import { G, COL, D, rot, tp, cond, pinOf } from './components.js';
 import { buildPolylines, makeHops, polyPath } from './wiring.js';
 import { computeFlow, polyDir } from './flow.js';
+import { playSfx } from './sound.js';
 
 // គូរសៀគ្វីទាំងមូលឡើងវិញលើផ្ទាំង SVG
 export function draw() {
@@ -267,6 +268,7 @@ export function addPolyline(P) {
   const f = pts[0], l = pts[pts.length - 1];
   splitAt(f[0], f[1]); splitAt(l[0], l[1]);
   state.selW = -1;
+  playSfx('wire', 0.45);
 }
 export function addWire(a, b) { addPolyline([a, b]); }
 
