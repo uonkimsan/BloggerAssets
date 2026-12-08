@@ -889,3 +889,10 @@ border-top: 1px solid var(--grid);
 display: flex;
 justify-content: flex-start;
 }
+/* ពេលកំពុង Simulation៖ បង្ហាញពណ៌ស្រអាប់លើប៊ូតុងកែប្រែផ្សេងៗ លើកលែងតែ ដំណើរការ/ឈប់ និង នាំចេញ */
+body.simulating #tb [data-a]:not([data-a="run"]):not([data-a="savefile"]):not([data-a="savefileas"]):not([data-a="capture"]),
+body.simulating #menubar [data-a]:not([data-a="run"]):not([data-a="savefile"]):not([data-a="savefileas"]):not([data-a="capture"]),
+body.simulating #prop-dock {
+  opacity: 0.35;
+  pointer-events: none;
+}
