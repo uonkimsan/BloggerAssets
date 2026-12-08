@@ -89,7 +89,6 @@ export function draw() {
   });
   Object.keys(deg).forEach(k => { if (deg[k] > 2) { const [x, y] = k.split(','); h += `<circle class="dot" cx="${x * G}" cy="${y * G}" r="4.8" style="fill:${col(k)}"/>`; } });
 
-  
   // រចនាបថអក្សរពីការកំណត់ទូទៅ (Settings: Font Family, Size, Bold, Italic, Underline)
   const tagFontSize = Math.min(36, Math.max(10, Number(state.opt.tagSize) || 18));
   const tagFontFamily = state.opt.fontFamily || "'Noto Sans Khmer', system-ui, sans-serif";
@@ -98,7 +97,7 @@ export function draw() {
   const tagTextDec = state.opt.fontUnderline ? 'underline' : 'none';
   const tagCss = `font-size:${tagFontSize}px;font-family:${tagFontFamily};font-weight:${tagFontWeight};font-style:${tagFontStyle};text-decoration:${tagTextDec}`;
   const pinCss = `font-size:${Math.max(11, Math.round(tagFontSize * 0.82))}px;font-family:${tagFontFamily};font-weight:${tagFontWeight};font-style:${tagFontStyle}`;
-  
+
   // គូរឧបករណ៍នីមួយៗ ឈ្មោះសម្គាល់ (Tag) និងលេខជើង (Pins)
   state.els.forEach(e => {
     const d = D[e.type];
@@ -114,11 +113,7 @@ export function draw() {
       a: state.ang
     };
 
-    if (state.sel == e.id) {
-      const [b0, b1, b2, b3] = d.bb;
-      h += `<g transform="translate(${e.x * G} ${e.y * G}) rotate(${e.r * 90})" class="${state.sel == e.id ? 'sel' : ''}">${d.d(e, st)}</g>`;
-    }
-
+    // គូរនិមិត្តសញ្ញាឧបករណ៍ (ពេលជ្រើសរើសនឹងប្តូរពណ៌តាម class="sel" ដោយមិនគូរប្រអប់ចុចៗ sel-box ឡើយ)
     h += `<g transform="translate(${e.x * G} ${e.y * G}) rotate(${e.r * 90})" class="${state.sel == e.id ? 'sel' : ''}">${d.d(e, st)}</g>`;
 
     if (d.pre !== undefined && e.tag) {
@@ -132,22 +127,49 @@ export function draw() {
 
       const rawTag = e.tag.trim();
       const dispTag = rawTag.startsWith('-') ? rawTag : '-' + rawTag;
-      let label = esc(dispTag);
+      const label = esc(dispTag);
       let timeStr = '';
       if (d.tm && state.sim && state.live && state.live.en(e)) {
         timeStr = `${Math.max(0, e.sec - (state.acc[e.id] || 0)).toFixed(1)}s`;
       }
-      const isVerticalPins = d.t.length >= 2 && Math.abs(d.t[0][0] - d.t[d.t.length - 1][0]) < 0.01 && Math.abs(d.t[0][1] - d.t[d.t.length - 1][1]) > 0.5;
-      const isVerticalPart = isVerticalPins ? (e.r % 2 === 0) : (e.r % 2 === 1 || d.t.length >= 3 || e.type.startsWith('mot'));
+
+      const rotPts = d.t.map(([px, py]) => rot(px, py, e.r));
+      const isVerticalPins = d.t.length >= 2 &&
+        Math.abs(d.t[0][0] - d.t[d.t.length - 1][0]) < 0.01 &&
+        Math.abs(d.t[0][1] - d.t[d.t.length - 1][1]) > 0.5;
+      const isMultiPole = !isVerticalPins && d.t.length >= 3;
+      const isVertAligned = isVerticalPins ? (e.r % 2 === 0) : (e.r % 2 === 1 || d.k === 'M');
+
       const lockBadge = e.locked ? ' 🔒' : '';
 
-      // ពិនិត្យមើលថាតើជើង Terminal ស្ថិតនៅចំហៀងឆ្វេង-ស្តាំ (ឧ. ពេលបង្វិលឧបករណ៍ផ្តេក e.r = 1 ឬ 3)
-      const rotPts = d.t.map(([px, py]) => rot(px, py, e.r));
-      const spanX = rotPts.length ? (Math.max(...rotPts.map(p => p[0])) - Math.min(...rotPts.map(p => p[0]))) : 0;
-      const spanY = rotPts.length ? (Math.max(...rotPts.map(p => p[1])) - Math.min(...rotPts.map(p => p[1]))) : 0;
-      const hasSidePins = (e.r % 2 === 1) && (spanX >= spanY);
+      if (isMultiPole) {
+        // ឧបករណ៍សៀគ្វីអានុភាពជើងច្រើន (Breaker, Contactor, Overload, Motor): ដាក់ Tag នៅខាងក្រៅជួរជើងជានិច្ច មិនចូលចន្លោះខ្សែ
+        const pinLeftX = (rotPts.length ? Math.min(...rotPts.map(p => p[0])) * G : minX);
+        const pinRightX = (rotPts.length ? Math.max(...rotPts.map(p => p[0])) * G : maxX);
+        const pinTopY = (rotPts.length ? Math.min(...rotPts.map(p => p[1])) * G : minY);
+        const pinBotY = (rotPts.length ? Math.max(...rotPts.map(p => p[1])) * G : maxY);
+        const pinMidX = (pinLeftX + pinRightX) / 2;
+        const pinMidY = (pinTopY + pinBotY) / 2;
 
-      if (isVerticalPart && !hasSidePins) {
+        if (e.r === 0 || e.r === 2) {
+          // ជើងនៅលើ-ក្រោម៖ ដាក់ Tag បញ្ឈរនៅខាងឆ្វេងក្រៅជើងបំផុត
+          const txX = e.x * G + pinLeftX - 72;
+          const txY = e.y * G + pinMidY;
+          h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" style="${tagCss}" transform="rotate(-90 ${txX} ${txY})">${label}${lockBadge}</text>`;
+          if (timeStr) {
+            const tmX = txX - 20;
+            h += `<text x="${tmX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-tm" style="font-size:16px" transform="rotate(-90 ${tmX} ${txY})">${timeStr}</text>`;
+          }
+        } else {
+          // ពេលបង្វិល e.r === 1 ឬ 3 (ជើងនៅឆ្វេង-ស្តាំ)៖ ដាក់ Tag ផ្ដេកនៅខាងលើផុតនៃជួរជើង (ឆ្ងាយពីខ្សែជើង)
+          const txX = e.x * G + pinMidX;
+          const txY = e.y * G + pinTopY - 34;
+          h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" style="${tagCss}">${label}${lockBadge}</text>`;
+          if (timeStr) {
+            h += `<text x="${txX}" y="${txY - 20}" text-anchor="middle" dominant-baseline="central" class="tag-tm" style="font-size:16px">${timeStr}</text>`;
+          }
+        }
+      } else if (isVertAligned) {
         const hasActuatorLeft = /btn|button|estop|emergency|roller|sw/i.test(e.type);
         let anchorX = e.x * G + minX;
         let centerY = midY;
@@ -159,26 +181,16 @@ export function draw() {
             centerY = (pMinY + pMaxY) / 2;
           }
         }
-        // បង្កើនគម្លាតអក្សរ Tag ឱ្យឃ្លាតពីដៃចុច ឬកង់រមៀលខាងឆ្វេង (70px សម្រាប់ប៊ូតុង/កុងតាក់, 46px សម្រាប់ឧបករណ៍ទូទៅ)
         const tagGap = hasActuatorLeft ? 85 : 65;
         const txX = anchorX - tagGap;
         const txY = e.y * G + centerY;
-        h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" style="font-size:18px" transform="rotate(-90 ${txX} ${txY})">${label}${lockBadge}</text>`;
+        h += `<text x="${txX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-txt" style="${tagCss}" transform="rotate(-90 ${txX} ${txY})">${label}${lockBadge}</text>`;
         if (timeStr) {
           const tmX = txX - 20;
           h += `<text x="${tmX}" y="${txY}" text-anchor="middle" dominant-baseline="central" class="tag-tm" style="font-size:16px" transform="rotate(-90 ${tmX} ${txY})">${timeStr}</text>`;
         }
-      } else if (hasSidePins) {
-        // ពេលបង្វិលឧបករណ៍ផ្តេក (ជើងនៅឆ្វេង-ស្តាំ)៖ ដាក់ Tag នៅខាងក្រោមឧបករណ៍ (ឧ. -G1 នៅខាងក្រោមរង្វង់)
-        const centerX = (minX + maxX) / 2;
-        const txX = e.x * G + centerX;
-        const txY = e.y * G + maxY + 24;
-        h += `<text x="${txX}" y="${txY}" text-anchor="middle" class="tag-txt" style="font-size:18px">${label}${lockBadge}</text>`;
-        if (timeStr) {
-          h += `<text x="${txX}" y="${txY + 20}" text-anchor="middle" class="tag-tm" style="font-size:16px">${timeStr}</text>`;
-        }
       } else {
-        // ឧបករណ៍ផ្តេកលំនាំដើម (ជើងនៅលើ-ក្រោម)៖ ដាក់ Tag នៅខាងលើឧបករណ៍
+        // ឧបករណ៍ផ្តេក / ជើងនៅលើ-ក្រោម៖ ដាក់ Tag នៅខាងលើឧបករណ៍
         let centerX = (minX + maxX) / 2;
         let anchorY = minY;
         if (rotPts.length >= 1) {
@@ -186,8 +198,8 @@ export function draw() {
           anchorY = Math.min(...rotPts.map(p => p[1])) * G;
         }
         const txX = e.x * G + centerX;
-        const txY = e.y * G + anchorY - 22;
-        h += `<text x="${txX}" y="${txY}" text-anchor="middle" class="tag-txt" style="font-size:18px">${label}${lockBadge}</text>`;
+        const txY = e.y * G + anchorY - 24;
+        h += `<text x="${txX}" y="${txY}" text-anchor="middle" class="tag-txt" style="${tagCss}">${label}${lockBadge}</text>`;
         if (timeStr) {
           h += `<text x="${txX}" y="${txY - 20}" text-anchor="middle" class="tag-tm" style="font-size:16px">${timeStr}</text>`;
         }
@@ -197,20 +209,28 @@ export function draw() {
     }
 
     tp(e).forEach(([a, b], idx) => {
-      if (!state.sim) h += `<rect class="tm" x="${a * G - 4}" y="${b * G - 4}" width="8" height="8" rx="1"/>`;
+      const isTapSel = !state.sim && state.tapWireStart && state.tapWireStart[0] === a && state.tapWireStart[1] === b;
+      const isWireSel = !state.sim && state.mode && state.mode.k === 'wire' && ((state.mode.a[0] === a && state.mode.a[1] === b) || (state.mode.c[0] === a && state.mode.c[1] === b));
+      const isTmActive = isTapSel || isWireSel;
+
+      if (!state.sim) {
+        if (isTmActive) {
+          h += `<circle cx="${a * G}" cy="${b * G}" r="12" style="fill:#10b98133;stroke:#10b981;stroke-width:2.5;pointer-events:none"/>`;
+          h += `<rect class="tm" x="${a * G - 5}" y="${b * G - 5}" width="10" height="10" rx="2" style="fill:#10b981;stroke:#ffffff;stroke-width:1.5"/>`;
+        } else {
+          h += `<rect class="tm" x="${a * G - 4}" y="${b * G - 4}" width="8" height="8" rx="1"/>`;
+        }
+      }
       const pn = pinOf(e, idx);
       if (state.opt.pins && pn) {
-        // ពិនិត្យទិសដៅរបស់ជើង Terminal បន្ទាប់ពីបង្វិល (e.r = 0, 1, 2, 3)
-        // ប្រសិនបើឧបករណ៍បង្វិលផ្តេក (e.r === 1 ឬ 3) ដាក់លេខជើងនៅខាងលើជើង (y - 14) ដើម្បីកុំឱ្យប៉ះខ្សែផ្តេក
+        const pinColStyle = isTmActive ? ';fill:#10b981;font-weight:800' : '';
         const isHorizPin = (e.r % 2 === 1);
         if (isHorizPin) {
-          h += `<text x="${a * G}" y="${b * G - 14}" text-anchor="middle" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
+          h += `<text x="${a * G}" y="${b * G - 14}" text-anchor="middle" dominant-baseline="central" class="tm-pin" style="${pinCss}${pinColStyle}">${esc(pn)}</text>`;
         } else if (d.k === 'P' || d.k === 'T' || d.k === 'M') {
-          // ឧបករណ៍កម្លាំងឈរ (Breaker, Contactor, Motor): ដាក់លេខជើងនៅខាងឆ្វេងជើង (x - 10)
-          h += `<text x="${a * G - 10}" y="${b * G}" text-anchor="end" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
+          h += `<text x="${a * G - 10}" y="${b * G}" text-anchor="end" dominant-baseline="central" class="tm-pin" style="${pinCss}${pinColStyle}">${esc(pn)}</text>`;
         } else {
-          // ឧបករណ៍បញ្ជា និងប្រភពភ្លើងឈរ (Source, Coil, Contact, Lamp): ដាក់លេខជើងនៅខាងស្តាំជើង (x + 10)
-          h += `<text x="${a * G + 10}" y="${b * G}" text-anchor="start" dominant-baseline="central" class="tm-pin" style="font-size:15px">${esc(pn)}</text>`;
+          h += `<text x="${a * G + 10}" y="${b * G}" text-anchor="start" dominant-baseline="central" class="tm-pin" style="${pinCss}${pinColStyle}">${esc(pn)}</text>`;
         }
       }
     });
@@ -223,6 +243,12 @@ export function draw() {
     const snapCol = isSnapped ? '#10b981' : 'var(--accent)';
     h += `<path d="M${x1 * G} ${y1 * G}L${x2 * G} ${y2 * G}" style="stroke:${snapCol};stroke-width:4;stroke-dasharray:10 6"/>` +
          `<circle cx="${x2 * G}" cy="${y2 * G}" r="${isSnapped ? 11 : 13}" style="fill:${isSnapped ? '#10b98133' : 'none'};stroke:${snapCol};stroke-width:3.5"/>`;
+  }
+
+  // បង្ហាញសញ្ញាជើងចាប់ផ្តើម (Tap-to-Connect) ពេលប្រើលើទូរស័ព្ទដៃ
+  if (state.tapWireStart && !state.sim) {
+    const [tx, ty] = state.tapWireStart;
+    h += `<circle cx="${tx * G}" cy="${ty * G}" r="13" style="fill:#10b98133;stroke:#10b981;stroke-width:3.5"/>`;
   }
 
   // របៀបគូរខ្សែ

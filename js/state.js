@@ -1,6 +1,6 @@
 /* ==========================================================================
    ឯកសារ៖ js/state.js
-   តួនាទី៖ រក្សាទុកអថេរទិន្នន័យរួម (Shared State) សម្រាប់គ្រប់ឯកសារ JS ទាំងអស់
+   តួនាទី៖ រក្សាទុកអថេរទិន្នន័យរួម (Shared State) និងមុខងារអ៊ិនគ្រីប/ដោះកូដឯកសារ .mcc
    ========================================================================== */
 
 export const Q = s => document.querySelector(s);
@@ -40,3 +40,37 @@ export const state = {
   pinch: null,            // ចម្ងាយម្រាមដៃពីរសម្រាប់ពង្រីក/ពង្រួមលើទូរស័ព្ទ
   ptr: new Map()          // រក្សាទុកទីតាំង Pointer/Touch
 };
+
+// ==========================================================================
+// មុខងារអ៊ិនគ្រីប និងដោះកូដឯកសារ .mcc (ការពារកុំឱ្យអ្នកដទៃបើកមើល ឬកែប្រែកូដ JSON)
+// ==========================================================================
+const MCC_PREFIX = 'SIMUMCC1:';
+const MCC_KEY = 'SimuMCC@Kimsan#2026';
+
+export function encodeMcc(jsonStr) {
+  const bytes = new TextEncoder().encode(jsonStr);
+  const keyBytes = new TextEncoder().encode(MCC_KEY);
+  const xored = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    xored[i] = bytes[i] ^ keyBytes[i % keyBytes.length] ^ ((i * 17 + 31) & 0xff);
+  }
+  let bin = '';
+  for (let i = 0; i < xored.length; i++) bin += String.fromCharCode(xored[i]);
+  return MCC_PREFIX + btoa(bin);
+}
+
+export function decodeMcc(rawText) {
+  const txt = String(rawText || '').trim();
+  // គាំទ្រឯកសារ .mcc ចាស់ៗដែលជា JSON ធម្មតាផងដែរ
+  if (txt.startsWith('{')) return JSON.parse(txt);
+  if (!txt.startsWith(MCC_PREFIX)) throw new Error('Invalid .mcc file');
+  const bin = atob(txt.slice(MCC_PREFIX.length));
+  const xored = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) xored[i] = bin.charCodeAt(i);
+  const keyBytes = new TextEncoder().encode(MCC_KEY);
+  const bytes = new Uint8Array(xored.length);
+  for (let i = 0; i < xored.length; i++) {
+    bytes[i] = xored[i] ^ keyBytes[i % keyBytes.length] ^ ((i * 17 + 31) & 0xff);
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}

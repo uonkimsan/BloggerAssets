@@ -109,9 +109,29 @@ function moveEnd(pts, A, used) {
 // snap = ខ្សែមុនរំកិល; oldT/newT = ជើងឧបករណ៍មុន/ក្រោយ; termKeys = ជើងទាំងអស់មុនរំកិល (ដើម្បីដឹងថាខ្សែមួយចប់នៅឯណា)
 // ធ្វើការលើ polyline ទាំងមូល៖ ចំនួនកំណាត់មិនកើនឡើងពេលអូសឧបករណ៍ទៅឆ្វេងស្តាំច្រើនដង
 export function rerouteMoved(snap, oldT, newT, occ, termKeys) {
+  // រាប់ចំនួនខ្សែត្រង់ចំណុចនីមួយៗ ដើម្បីដឹងថាខ្សែណាគ្រាន់តែរត់កាត់ត្រង់ពីលើជើង (មិនមែនភ្ជាប់ជើងទេ)
+  const at = new Map();
+  snap.forEach(w => [[w[0], w[1]], [w[2], w[3]]].forEach(([x, y]) => {
+    const k = key(x, y);
+    if (!at.has(k)) at.set(k, []);
+    at.get(k).push(w);
+  }));
+  const isPassThrough = k => {
+    const ws = at.get(k) || [];
+    if (ws.length !== 2) return false;
+    const [w1, w2] = ws;
+    return (w1[1] === w1[3] && w2[1] === w2[3]) || (w1[0] === w1[2] && w2[0] === w2[2]);
+  };
+
   const mp = new Map();
-  oldT.forEach((p, k) => mp.set(key(p[0], p[1]), newT[k]));
-  const tk = termKeys || new Set(oldT.map(p => key(p[0], p[1])));
+  oldT.forEach((p, k) => {
+    const pk = key(p[0], p[1]);
+    // ភ្ជាប់តាមតែជើងណាដែលមានចុងខ្សែបញ្ចប់ពិតប្រាកដ (មិនមែនខ្សែរត់កាត់ត្រង់ពីលើទេ)
+    if (at.has(pk) && !isPassThrough(pk)) mp.set(pk, newT[k]);
+  });
+  if (!mp.size) return snap.map(w => [...w]);
+
+  const tk = new Set([...(termKeys || [])].filter(k => !isPassThrough(k)));
   const used = occ ? new Set(occ) : null, out = [];
   buildPolylines(snap, tk).forEach(ch => {
     const first = ch.pts[0], last = ch.pts[ch.pts.length - 1];
@@ -151,13 +171,44 @@ export function termSig(wires, els, tp) {
 
 // ចាប់ផ្តើមរំកិល/បង្វិលឧបករណ៍ e (ហៅមុនកែ e)
 export function startMove(wires, e, els, tp) {
-  return { snap: wires.map(w => [...w]), old: tp(e).map(p => [...p]), sig: termSig(wires, els, tp), lx: e.x, ly: e.y, tk: new Set(els.flatMap(tp).map(p => key(p[0], p[1]))) };
+  // ពិនិត្យថាតើឧបករណ៍ e ពិតជាមានខ្សែភ្ជាប់នៅជើងរបស់វាឬអត់ (មិនមែនគ្រាន់តែដាក់ជាន់ពីលើខ្សែទេ)
+  const at = new Map();
+  wires.forEach(w => [[w[0], w[1]], [w[2], w[3]]].forEach(([x, y]) => {
+    const k = key(x, y);
+    if (!at.has(k)) at.set(k, []);
+    at.get(k).push(w);
+  }));
+  const isPassThrough = k => {
+    const ws = at.get(k) || [];
+    if (ws.length !== 2) return false;
+    const [w1, w2] = ws;
+    return (w1[1] === w1[3] && w2[1] === w2[3]) || (w1[0] === w1[2] && w2[0] === w2[2]);
+  };
+  const old = tp(e).map(p => [...p]);
+  const hasConnectedWire = old.some(p => {
+    const pk = key(p[0], p[1]);
+    return at.has(pk) && !isPassThrough(pk);
+  });
+  return {
+    snap: wires.map(w => [...w]),
+    old,
+    hasConnectedWire,
+    sig: termSig(wires, els, tp),
+    lx: e.x,
+    ly: e.y,
+    tk: new Set(els.flatMap(tp).map(p => key(p[0], p[1])))
+  };
 }
 
 // ព្យាយាមដាក់ e ទៅ (nx,ny) (និង e.r បច្ចុប្បន្ន)។ ត្រឡប់ខ្សែថ្មី ឬ null បើទីតាំងនោះនឹងភ្ជាប់/បំបែកសៀគ្វីខុស
 // (ឧ. ជើងទម្លាក់ចំចុងខ្សែផ្សេង ធ្វើឱ្យឆ្លងភ្លើង) — ក្នុងករណី null ឧបករណ៍ត្រឡប់ទៅទីតាំងត្រឹមត្រូវចុងក្រោយ
 export function planMove(md, e, nx, ny, els, tp) {
   e.x = nx; e.y = ny;
+  // បើឧបករណ៍មិនទាន់ភ្ជាប់ខ្សែទេ (គ្រាន់តែដាក់ជាន់លើខ្សែ) រំកិលតែឧបករណ៍ មិនប៉ះពាល់ខ្សែឡើយ!
+  if (!md.hasConnectedWire) {
+    md.lx = nx; md.ly = ny;
+    return md.snap.map(w => [...w]);
+  }
   const cand = cleanWires(rerouteMoved(md.snap, md.old, tp(e), occupied(els.flatMap(tp), md.snap), md.tk));
   if (termSig(cand, els, tp) !== md.sig) { e.x = md.lx; e.y = md.ly; return null; }
   md.lx = nx; md.ly = ny;

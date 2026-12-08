@@ -2,10 +2,10 @@
    ឯកសារ៖ js/main.js
    តួនាទី៖ ចំណុចចាប់ផ្តើមកម្មវិធី ភ្ជាប់ Event ចុច/អូស Undo/Redo ការរក្សាទុក និង Shell UI
    ========================================================================== */
-import { state, Q, esc } from './state.js';
+import { state, Q, esc, encodeMcc, decodeMcc } from './state.js';
 import { G, CAT, D, tp, hitE, dseg, pinOf, IEC_KIND, iecPins } from './components.js';
 import { tick, stat } from './solver.js';
-import { draw, addWire, addPolyline, fitScreen, follow, fixWires } from './renderer.js';
+import { draw, addWire, addPolyline, fitScreen, fixWires } from './renderer.js';
 import { EXAMPLES } from './examples.js';
 import { rerouteMoved, dragSegment, netSig, cleanWires, occupied, startMove, planMove, freeSpot, guidesFor, chainOf, mergeLeg } from './wiring.js';
 import { load as loadSettings, apply as applySettings, settingsUI, bindSettings, capture, save as saveSettings } from './settings.js';
@@ -229,7 +229,7 @@ function push() {
 function restore(s) {
   const d = JSON.parse(s);
   state.els = d.els; state.wires = d.wires; state.nid = d.nid;
-  state.sel = null; state.selW = -1;
+  state.sel = null; state.selW = -1; state.tapWireStart = null;
   sheet(); draw(); tbar();
 }
 const undo = () => { if (state.hist.length) { state.fut.push(ser()); restore(state.hist.pop()); } };
@@ -242,7 +242,7 @@ const LS = {
   keys: () => { try { return Object.keys(localStorage).filter(k => k.startsWith('rly:')); } catch (_) { return []; } }
 };
 
-function flash(m) { stat(m); setTimeout(() => stat(), 2000); }
+function flash(m) { stat(m); setTimeout(() => stat(), 2200); }
 
 function wmHint() {
   stat(state.wp
@@ -250,7 +250,7 @@ function wmHint() {
     : 'របៀបគូរខ្សែ៖ ចុចជើងឧបករណ៍ ដើម្បីចាប់ផ្តើម');
 }
 function setWireMode(on) {
-  state.wireMode = on; state.wp = null; state.wcur = null; state.mode = null;
+  state.wireMode = on; state.wp = null; state.wcur = null; state.mode = null; state.tapWireStart = null;
   const b = Q('#wm'); if (b) b.classList.toggle('on', on);
   if (on) { state.sel = null; state.selW = -1; sheet(); wmHint(); } else stat();
   refreshShell();
@@ -261,9 +261,11 @@ function setWireMode(on) {
 function run() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   if (state.wireMode) setWireMode(false);
+  state.tapWireStart = null;
   panel();
   if (!propPinned) propOpen = false;
   state.sim = !state.sim;
+  document.body.classList.toggle('simulating', state.sim);
   if (state.sim) {
     state.out = {}; state.acc = {}; state.pressed.clear(); state.sel = null; state.selW = -1; state.last = 0;
     state.genMode = {};
@@ -291,10 +293,11 @@ function run() {
 // បន្ថែមឧបករណ៍ថ្មីទៅកណ្ដាលអេក្រង់ ឬទីតាំងដែលបានទម្លាក់ (Drag & Drop)
 function place(t, customText = '', dropGrid = null, keepLibOpen = true) {
   if (state.sim) {
-    flash('សូមចុចប៊ូតុង បញ្ឈប់ (Stop) ជាមុនសិន ទើបអាចនាំឧបករណ៍ចូលបាន');
+    flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន');
     return;
   }
   push(); vib();
+  state.tapWireStart = null;
   const svg = Q('#cv'), d = D[t], r = svg.getBoundingClientRect();
   const isHoriz2Pin = d.k !== 'M' && d.t && d.t.length === 2 && d.t[0][1] === d.t[1][1] && d.t[0][0] !== d.t[1][0];
   const defR = isHoriz2Pin ? 1 : 0;
@@ -606,13 +609,12 @@ function sheet() {
   body.innerHTML = html;
   bindTagSearchBox();
 
- // ភ្ជាប់ Event កែប្រែ Prefix, លេខរៀង (#), ប៊ូតុង Apply, ពុម្ពអក្សរ, ទំហំ និងពណ៌ Tag
+  // ភ្ជាប់ Event កែប្រែ Prefix, លេខរៀង (#), ប៊ូតុង Apply, ពុម្ពអក្សរ, ទំហំ និងពណ៌ Tag
   const tgPre = Q('#tg-pre');
   const tgNum = Q('#tg-num');
   const tgApply = Q('#tg-apply');
   const applyTagInputs = () => {
     if (!tgPre) return;
-    // ស្តង់ដារ IEC Prefix ប្រើអក្សរឡាតាំង A-Z ហើយអាចបន្ថែមលេខ/អក្សរបញ្ជាក់សរុបដល់ 50 តួអក្សរ
     const pre = tgPre.value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     let num = tgNum ? tgNum.value.trim() : '';
     if (pre && !num) {
@@ -620,7 +622,7 @@ function sheet() {
       if (tgNum) tgNum.value = num;
     }
     const prevTag = e.tag;
-    const candidateTag = (pre + num).slice(0, 50); //អក្សរបញ្ជាក់សរុបដល់ 50 តួអក្សរ
+    const candidateTag = (pre + num).slice(0, 50);
     const dupEl = findDuplicateTagEl(candidateTag, e.id);
     push();
     if (dupEl) {
@@ -852,7 +854,7 @@ function load(d) {
   push();
   state.els = els; state.wires = wires;
   state.nid = Math.max(0, ...els.map(e => e.id)) + 1;
-  state.sel = null; state.selW = -1; sheet(); fitScreen();
+  state.sel = null; state.selW = -1; state.tapWireStart = null; sheet(); fitScreen();
 }
 
 function loadExample(key) {
@@ -861,7 +863,7 @@ function loadExample(key) {
   EXAMPLES[key].build();
   state.proj = EXAMPLES[key].name;
   state.fileHandle = null;
-  state.sel = null; state.selW = -1; sheet(); fitScreen();
+  state.sel = null; state.selW = -1; state.tapWireStart = null; sheet(); fitScreen();
 }
 
 const MCC_PICKER_OPTS = {
@@ -877,9 +879,10 @@ function sanitizeFileName(name) {
   return clean.toLowerCase().endsWith('.mcc') ? clean : clean + '.mcc';
 }
 
+// រក្សាទុកឯកសារ .mcc ជាទម្រង់អ៊ិនគ្រីប (ការពារកុំឱ្យអ្នកដទៃបើកមើលកូដ)
 async function saveMccToDisk(forceSaveAs = false) {
   panel();
-  const data = ser();
+  const data = encodeMcc(ser());
 
   if (window.showSaveFilePicker) {
     try {
@@ -896,7 +899,7 @@ async function saveMccToDisk(forceSaveAs = false) {
       await writable.close();
       state.proj = handle.name.replace(/\.mcc$/i, '');
       state.savedAt = new Date();
-      LS.set('rly:' + state.proj, data);
+      LS.set('rly:' + state.proj, ser());
       vib(12);
       refreshShell();
       flash('✓ បានរក្សាទុក៖ ' + handle.name);
@@ -917,14 +920,15 @@ async function saveMccToDisk(forceSaveAs = false) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   state.savedAt = new Date();
-  LS.set('rly:' + state.proj, data);
+  LS.set('rly:' + state.proj, ser());
   vib(12);
   refreshShell();
   flash('✓ បានទាញយក៖ ' + fileName);
 }
 
+// អាន និងដោះកូដឯកសារ .mcc (គាំទ្រទាំងទម្រង់អ៊ិនគ្រីបថ្មី និង JSON ចាស់)
 function readMccText(text, fileName) {
-  const parsed = JSON.parse(text);
+  const parsed = decodeMcc(text);
   load(parsed);
   state.proj = (fileName ? fileName.replace(/\.mcc$/i, '') : '') || parsed.name || 'គម្រោង MCC';
   state.savedAt = new Date();
@@ -963,7 +967,7 @@ async function openMccFromDisk() {
 const A = {
   menu: () => panel('menu'),
   lib: () => {
-    if (state.sim) { flash('សូមចុចប៊ូតុង បញ្ឈប់ (Stop) ជាមុនសិន'); return; }
+    if (state.sim) { flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន'); return; }
     panel(Q('#lib').hidden ? 'lib' : null);
   },
   run, undo, redo,
@@ -988,7 +992,7 @@ const A = {
     flash('✓ បានចម្លងឧបករណ៍៖ ' + (e.tag || D[e.type]?.nm || ''));
   },
   paste() {
-    if (state.sim) { flash('សូមបញ្ឈប់ការសាកល្បង (Stop) ជាមុនសិន'); return; }
+    if (state.sim) { flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន'); return; }
     if (!state.clip) { flash('មិនទាន់មានទិន្នន័យចម្លងទេ (ចុច Copy ជាមុន)'); return; }
     push();
     const svg = Q('#cv'), r = svg.getBoundingClientRect();
@@ -1015,13 +1019,13 @@ const A = {
     flash('✓ បានបិទភ្ជាប់ឧបករណ៍' + (c.tag ? '៖ -' + c.tag : ''));
   },
   delany() {
-    if (state.sim) { flash('សូមបញ្ឈប់ការសាកល្បង (Stop) ជាមុនសិន'); return; }
+    if (state.sim) { flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន'); return; }
     if (state.sel != null) A.del();
     else if (state.selW >= 0) A.delw();
     else flash('សូមជ្រើសរើសឧបករណ៍ ឬខ្សែភ្លើងដែលត្រូវលុប');
   },
   rot() {
-    if (state.sim) { flash('សូមបញ្ឈប់ការសាកល្បង (Stop) ជាមុនសិន'); return; }
+    if (state.sim) { flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន'); return; }
     const e = state.els.find(a => a.id == state.sel);
     if (!e) { flash('សូមជ្រើសរើសឧបករណ៍ដែលត្រូវបង្វិល'); return; }
     if (e.locked) { flash('🔒 ឧបករណ៍នេះកំពុងជាប់សោរ'); return; }
@@ -1090,12 +1094,41 @@ const A = {
   },
   front: () => reorder(true), back: () => reorder(false),
   wiremode() { if (state.sim) return; setWireMode(!state.wireMode); },
+
+  // លុបឧបករណ៍ ព្រមទាំងលុបខ្សែភ្លើងទាំងអស់ដែលតភ្ជាប់ជាមួយជើងឧបករណ៍នោះទៅជាមួយដែរ
   del() {
     if (state.selW >= 0 && state.sel == null) { A.delw(); return; }
     const e = state.els.find(a => a.id == state.sel);
     if (!e) return;
     if (e.locked) { flash('🔒 សូមដោះសោរមុននឹងលុប'); return; }
-    push(); state.els = state.els.filter(x => x.id != state.sel); state.sel = null; sheet(); draw();
+    push();
+    const ePts = tp(e);
+    const tk = termKeys();
+    const delWireIdx = new Set();
+
+    ePts.forEach(([px, py]) => {
+      const endWires = [];
+      state.wires.forEach((w, idx) => {
+        if ((w[0] == px && w[1] == py) || (w[2] == px && w[3] == py)) endWires.push([idx, w]);
+      });
+      if (!endWires.length) return;
+      // កុំលុបខ្សែដែលគ្រាន់តែរត់កាត់ត្រង់ពីលើ (Overlap មិនមែនភ្ជាប់ជើង)
+      if (endWires.length === 2) {
+        const [[, w1], [, w2]] = endWires;
+        const straight = (w1[1] === w1[3] && w2[1] === w2[3]) || (w1[0] === w1[2] && w2[0] === w2[2]);
+        if (straight) return;
+      }
+      endWires.forEach(([idx]) => {
+        chainOf(state.wires, tk, idx).forEach(ci => delWireIdx.add(ci));
+      });
+    });
+
+    state.wires = state.wires.filter((_, idx) => !delWireIdx.has(idx));
+    state.els = state.els.filter(x => x.id != state.sel);
+    state.sel = null;
+    state.selW = -1;
+    state.tapWireStart = null;
+    sheet(); draw();
   },
   delw() { push(); const set = new Set(chainOf(state.wires, termKeys(), state.selW)); state.wires = state.wires.filter((_, j) => !set.has(j)); state.selW = -1; sheet(); draw(); },
   exm() {
@@ -1109,13 +1142,13 @@ const A = {
     `).join('');
     modal('★ សៀគ្វីឧទាហរណ៍ (SimuMCC)', html);
   },
-  newp() { panel(); push(); state.els = []; state.wires = []; state.nid = 1; state.proj = 'គម្រោងថ្មី'; state.fileHandle = null; state.sel = null; state.selW = -1; sheet(); draw(); refreshShell(); },
+  newp() { panel(); push(); state.els = []; state.wires = []; state.nid = 1; state.proj = 'គម្រោងថ្មី'; state.fileHandle = null; state.sel = null; state.selW = -1; state.tapWireStart = null; sheet(); draw(); refreshShell(); },
   save() { state.savedAt = new Date(); LS.set('rly:' + state.proj, ser()); panel(); refreshShell(); flash('✓ បានរក្សាទុកក្នុង Browser'); },
   saveas() { panel(); modal('រក្សាទុកជាឈ្មោះថ្មី (.mcc)', `<div class="row"><input id="nm" style="flex:1" value="${esc(state.proj)}"><button class="b pri" data-a="doas">រក្សាទុក .mcc</button></div>`); },
   doas() { const n = Q('#nm').value.trim(); if (n) { state.proj = n; A.mclose(); saveMccToDisk(true); } },
   ws() { panel(); const k = LS.keys(); modal('គម្រោងរក្សាទុកក្នុង Browser', k.length ? k.map(x => { const n = esc(x.slice(4)); return `<div class="row"><b>${n}</b><button class="b pri" data-o="${n}">បើក</button><button class="b del" data-x="${n}">លុប</button></div>`; }).join('') : 'គ្មានគម្រោងរក្សាទុកទេ'); },
   more() { modal('ផ្សេងៗ / ឯកសារ .mcc', `<div class="row"><button class="b pri" data-a="openfile">📂 បើក .mcc</button><button class="b pri" data-a="savefileas">💾 រក្សាទុកជា .mcc</button><button class="b" data-a="capture">📷 ថតរូប</button><button class="b" data-a="fullscr">⛶ ពេញអេក្រង់</button><button class="b" data-a="fit2">⊡ សមនឹងខ្លឹមសារ</button></div><div class="row"><button class="b del" data-a="newp">លុបសៀគ្វីទាំងអស់</button></div><textarea id="ta">${ser()}</textarea><div class="row"><button class="b pri" data-a="imp">នាំចូល JSON / MCC</button></div>`); },
-  imp() { try { load(JSON.parse(Q('#ta').value)); A.mclose(); } catch (_) { flash('ទិន្នន័យ JSON មិនត្រឹមត្រូវ'); } },
+  imp() { try { load(decodeMcc(Q('#ta').value)); A.mclose(); } catch (_) { flash('ទិន្នន័យ JSON / MCC មិនត្រឹមត្រូវ'); } },
   about() {
     panel();
     const isEn = state.opt.lang === 'en';
@@ -1317,17 +1350,38 @@ window.addEventListener('DOMContentLoaded', () => {
   const R0 = () => Math.min(26, Math.max(14, 20 / state.v.k));
   const termHit = (px, py) => { let best = null, bd = R0(); [...state.els].reverse().forEach(e => tp(e).forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = { p, e }; } })); return best; };
   const nodeAt = (px, py) => { let best = null, bd = R0(); state.wires.forEach(w => [[w[0], w[1]], [w[2], w[3]]].forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = p; } })); return best; };
-  const isConn = p => state.wires.some(w => (w[0] == p[0] && w[1] == p[1]) || (w[2] == p[0] && w[3] == p[1]));
+
+  // ពិនិត្យថាជើង p ពិតជាមានខ្សែភ្ជាប់ពិតប្រាកដ (រួមទាំងខ្សែ 1 សរសៃ ឬតភ្ជាប់បន្ត Loop-through 2 សរសៃ លើកលែងតែខ្សែរត់កាត់ត្រង់ពីលើ)
+  const isConn = p => {
+    const endWires = state.wires.filter(w => (w[0] == p[0] && w[1] == p[1]) || (w[2] == p[0] && w[3] == p[1]));
+    if (!endWires.length) return false;
+    if (endWires.length === 2) {
+      const [w1, w2] = endWires;
+      const straight = (w1[1] === w1[3] && w2[1] === w2[3]) || (w1[0] === w1[2] && w2[0] === w2[2]);
+      if (straight) {
+        const otherKeys = endWires.map(w => (w[0] == p[0] && w[1] == p[1]) ? (w[2] + ',' + w[3]) : (w[0] + ',' + w[1]));
+        const allOtherTerms = new Set(state.els.flatMap(tp).map(q => q[0] + ',' + q[1]));
+        allOtherTerms.delete(p[0] + ',' + p[1]);
+        if (otherKeys.every(ok => allOtherTerms.has(ok))) return false;
+      }
+    }
+    return true;
+  };
+  const elHasWire = e => tp(e).some(p => isConn(p));
 
   const moveEl = (md, e, nx, ny) => {
-    if (D[e.type]?.isText) { e.x = nx; e.y = ny; return; }
+    if (D[e.type]?.isText || !elHasWire(e)) {
+      e.x = nx;
+      e.y = ny;
+      return;
+    }
     if (!md.mv) md.mv = startMove(state.wires, e, state.els, tp);
     const cand = planMove(md.mv, e, nx, ny, state.els, tp);
-    if (cand) {
-      state.wires = cand;
-    } else {
+    if (cand) state.wires = cand;
+    else {
+      const oldT = tp(e).map(p => [...p]);
       e.x = nx; e.y = ny;
-      rerouteMoved(state.wires, md.mv.orig || [], tp(e), state.els, tp);
+      state.wires = cleanWires(rerouteMoved(state.wires, oldT, tp(e), occupied(state.els.flatMap(tp), state.wires), termKeys()));
     }
   };
   const segMode = (i, px, py) => ({ k: 'seg', i, g0: [Math.round(px / G), Math.round(py / G)], snap: null, pushed: 0 });
@@ -1399,7 +1453,7 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-   // អនុញ្ញាតឱ្យបង្វិលកង់ Mouse លើរបារឧបករណ៍ (#tb) និងរបារព័ត៌មាន (#statusbar) ពេលប្រើកុំព្យូទ័រទម្រង់បញ្ឈរ
+  // អនុញ្ញាតឱ្យបង្វិលកង់ Mouse លើរបារឧបករណ៍ (#tb) និងរបារព័ត៌មាន (#statusbar) ពេលប្រើកុំព្យូទ័រទម្រង់បញ្ឈរ
   ['#tb', '#statusbar'].forEach(sel => {
     const bar = Q(sel);
     if (!bar) return;
@@ -1442,6 +1496,14 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  const isPhoneDevice = () => {
+    const ua = navigator.userAgent || '';
+    if (/iPad|Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return false;
+    if (/Android/i.test(ua) && !/Mobile/i.test(ua)) return false;
+    if (/iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry/i.test(ua)) return true;
+    return Math.min(window.innerWidth, window.innerHeight) < 600;
+  };
+
   svg.onpointerdown = ev => {
     svg.setPointerCapture(ev.pointerId);
     state.ptr.set(ev.pointerId, [ev.clientX, ev.clientY]);
@@ -1467,7 +1529,7 @@ window.addEventListener('DOMContentLoaded', () => {
           playSfx(willTrip ? 'mcbTrip' : 'mcbOn', 0.75);
           vib(); tick(); return;
         }
-       if (tpName === 'ic_switch3p' || tpName === 'ic_switch3p0') {
+        if (tpName === 'ic_switch3p' || tpName === 'ic_switch3p0') {
           state.genSel = (state.genSel === e.id) ? null : e.id;
           state.multiPos = state.multiPos || {};
           if (state.multiPos[e.id] === undefined) state.multiPos[e.id] = 0;
@@ -1475,7 +1537,7 @@ window.addEventListener('DOMContentLoaded', () => {
           vib(); tick(); sheet(); return;
         }
         if (tpName.startsWith('btn') || tpName.startsWith('ic_button')) {
-          state.pressed.add(e.id);playSfx('btnOn', 0.7); vib(); tick(); return;
+          state.pressed.add(e.id); playSfx('btnOn', 0.7); vib(); tick(); return;
         }
         const edef = D[e.type];
         if (edef && (edef.k === 'W' || edef.k === 'P') && edef.c) {
@@ -1502,13 +1564,42 @@ window.addEventListener('DOMContentLoaded', () => {
     if (state.wireMode) { state.mode = { k: 'wm', x: ev.clientX, y: ev.clientY, ox: state.v.x, oy: state.v.y, down: pointAt(px, py), panning: false }; return; }
     const th = termHit(px, py), nd = !th && nodeAt(px, py);
     const hw = state.wires.findIndex(w => dseg(px, py, w) < 9 / state.v.k + 3);
-    if (!th && hw >= 0 && state.selW >= 0 && chainOf(state.wires, termKeys(), state.selW).includes(hw)) { state.sel = null; state.mode = segMode(hw, px, py); }
+
+    // របៀបភ្ជាប់ខ្សែដោយស្វ័យប្រវត្តិលើទូរស័ព្ទដៃ (ចុចជើងទី ១ -> ចុចជើងទី ២)
+    if (isPhoneDevice()) {
+      const targetPt = th ? th.p : (nd || pointAt(px, py));
+      if (state.tapWireStart) {
+        const startPt = state.tapWireStart;
+        state.tapWireStart = null;
+        if (targetPt && (targetPt[0] !== startPt[0] || targetPt[1] !== startPt[1])) {
+          push();
+          addWire(startPt, targetPt);
+          vib(10);
+          stat('✓ បានតភ្ជាប់ខ្សែដោយស្វ័យប្រវត្តិ');
+          draw();
+          return;
+        }
+        stat();
+        if (!targetPt && !e) { state.mode = pan(); draw(); return; }
+      } else if (th && !isConn(th.p)) {
+        state.tapWireStart = th.p;
+        state.sel = th.e.id;
+        state.selW = -1;
+        vib(10);
+        stat('🔌 ចុចលើជើង Terminal គោលដៅ ដើម្បីភ្ជាប់ខ្សែដោយស្វ័យប្រវត្តិ');
+        sheet(); draw();
+        return;
+      }
+    }
+
+    // ផ្តល់អាទិភាពចាប់ឧបករណ៍ (!e) មុនខ្សែ ពេលឧបករណ៍ដាក់ជាន់ពីលើខ្សែ
+    if (!th && !e && hw >= 0 && state.selW >= 0 && chainOf(state.wires, termKeys(), state.selW).includes(hw)) { state.sel = null; state.mode = segMode(hw, px, py); }
     else if (th && isConn(th.p)) {
       state.sel = th.e.id; state.selW = -1;
       state.mode = th.e.locked ? pan() : { k: 'drag', e: th.e, dx: px - th.e.x * G, dy: py - th.e.y * G, pushed: 0 };
     }
     else if (th) { state.selW = -1; state.mode = { k: 'wire', a: th.p, c: th.p, e: th.e }; }
-    else if (nd) state.mode = { k: 'wire', a: nd, c: nd };
+    else if (nd && !e) state.mode = { k: 'wire', a: nd, c: nd };
     else if (e) {
       state.sel = e.id; state.selW = -1;
       state.mode = e.locked ? pan() : { k: 'drag', e, dx: px - e.x * G, dy: py - e.y * G, pushed: 0 };
@@ -1566,7 +1657,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     if (m && m.k == 'drag' && m.pushed) fixWires();
     state.guides = null;
-    state.mode = null; if (state.sim && state.pressed.size) { state.pressed.clear();playSfx('btnOff', 0.6); tick(); }
+    state.mode = null; if (state.sim && state.pressed.size) { state.pressed.clear(); playSfx('btnOff', 0.6); tick(); }
     draw();
   };
 
@@ -1579,14 +1670,6 @@ window.addEventListener('DOMContentLoaded', () => {
     libTip.hidden = true;
     document.body.appendChild(libTip);
   }
-
-  const isPhoneDevice = () => {
-    const ua = navigator.userAgent || '';
-    if (/iPad|Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return false;
-    if (/Android/i.test(ua) && !/Mobile/i.test(ua)) return false;
-    if (/iPhone|iPod|Android.*Mobile|Windows Phone|BlackBerry/i.test(ua)) return true;
-    return Math.min(window.innerWidth, window.innerHeight) < 600;
-  };
 
   let tipTimer = null;
   const showTip = tile => {
@@ -1715,22 +1798,39 @@ window.addEventListener('DOMContentLoaded', () => {
   applySettings();
   initShell(A, { refreshSheet: sheet, rebuildLib: buildLib });
 
+  // បញ្ជីមុខងារដែលអនុញ្ញាតឱ្យប្រើបានពេលកំពុងដំណើរការ Simulation (ដំណើរការ/ឈប់ និង នាំចេញ)
+  const SIM_ALLOWED_ACTIONS = new Set([
+    'run', 'savefile', 'savefileas', 'capture', 'saveas', 'doas',
+    'zin', 'zout', 'fit', 'fit2', 'fullscr', 'mclose', 'close'
+  ]);
+
   document.onclick = ev => {
     const gm = ev.target.closest('[data-gm]');
     if (gm && state.sim && state.genSel != null) {
       state.genMode = state.genMode || {};
       state.genMode[state.genSel] = gm.dataset.gm;
+      playSfx('toggle', 0.65);
       vib(); tick(); sheet(); return;
     }
     const sw3 = ev.target.closest('[data-sw3]');
     if (sw3 && state.sim && state.genSel != null) {
       state.multiPos = state.multiPos || {};
       state.multiPos[state.genSel] = Number(sw3.dataset.sw3);
+      playSfx('toggle', 0.65);
       vib(); tick(); sheet(); return;
     }
     const t = ev.target.closest('[data-a],[data-add],[data-o],[data-x],[data-ex]');
     if (!t) return;
     const d = t.dataset;
+
+    // ពេលកំពុង Simulation បិទមិនឱ្យមុខងារផ្សេងដើរឡើយ លើកលែងតែ ដំណើរការ/ឈប់ និង នាំចេញ
+    if (state.sim) {
+      if (!d.a || !SIM_ALLOWED_ACTIONS.has(d.a)) {
+        flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន');
+        return;
+      }
+    }
+
     if (d.add) place(d.add);
     else if (d.ex) { A.mclose(); loadExample(d.ex); }
     else if (d.o) { const s = LS.get('rly:' + d.o); if (s) { try { load(JSON.parse(s)); state.proj = d.o; A.mclose(); } catch (_) {} } }
@@ -1745,6 +1845,7 @@ window.addEventListener('DOMContentLoaded', () => {
   state.fileHandle = null;
   state.sel = null;
   state.selW = -1;
+  state.tapWireStart = null;
   state.hist = [];
   state.fut = [];
   fitScreen();
