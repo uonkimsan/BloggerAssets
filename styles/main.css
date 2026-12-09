@@ -625,6 +625,24 @@ font-size: 12px;
 flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr);
 gap: 8px; padding: 10px 10px 16px; align-content: start;
 }
+/* តម្រឹមនិមិត្តសញ្ញា SVG ក្នុងបណ្ណាល័យឱ្យនៅចំកណ្តាលប្រអប់ .tile គ្រប់ទំហំអេក្រង់ (ទូរស័ព្ទ & កុំព្យូទ័រ) */
+#grid .tile {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 6px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+
+#grid .tile svg {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  margin: auto !important;
+}
 /* ប្រើលើទូរស័ព្ទ និងថេប្លេត (iPad / Android Tablet) បង្ហាញបណ្ណាល័យឧបករណ៍ ២ ជួរឈរ */
 @media (max-width: 1199px), (pointer: coarse) {
 #lib {
