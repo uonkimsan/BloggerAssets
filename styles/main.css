@@ -625,25 +625,6 @@ font-size: 12px;
 flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr);
 gap: 8px; padding: 10px 10px 16px; align-content: start;
 }
-/* តម្រឹមប្រអប់ប៊ូតុង .tile និងនិមិត្តសញ្ញា SVG ក្នុងបណ្ណាល័យឱ្យមានកម្ពស់ច្បាស់លាស់ និងនៅចំកណ្តាល 100% */
-#grid .tile {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  height: 64px !important;
-  min-height: 64px !important;
-  padding: 6px !important;
-  margin: 0 !important;
-  box-sizing: border-box !important;
-}
-
-#grid .tile svg {
-  display: block !important;
-  width: 46px !important;
-  height: 46px !important;
-  flex-shrink: 0 !important;
-  margin: 0 auto !important;
-}
 /* ប្រើលើទូរស័ព្ទ និងថេប្លេត (iPad / Android Tablet) បង្ហាញបណ្ណាល័យឧបករណ៍ ២ ជួរឈរ */
 @media (max-width: 1199px), (pointer: coarse) {
 #lib {
@@ -658,12 +639,12 @@ padding: 8px 8px 24px;
 .tile {
 border: 1px solid var(--grid); background: var(--bg); border-radius: 8px;
 padding: 6px 4px; cursor: pointer; display: flex; flex-direction: column;
-align-items: center; justify-content: space-between; transition: transform .1s;
+align-items: center; justify-content: center; transition: transform .1s;
 }
 .tile:hover { border-color: var(--accent); }
 .tile:active { transform: scale(.95); border-color: var(--accent); }
 .tile[hidden] { display: none; }
-.tile svg { width: 100%; height: 54px; }
+.tile svg { width: 46px; height: 46px; margin: 0 auto; display: block; pointer-events: none; }
 .tile small { font-size: 10px; line-height: 1.2; text-align: center; font-weight: 600; margin-top: 4px; }
 
 #grid:not(.list) .tile {
@@ -672,12 +653,14 @@ min-height: 68px;
 padding: 8px;
 }
 #grid:not(.list) .tile svg {
-width: 72px;
-height: 72px;
+width: 56px;
+height: 56px;
+margin: 0 auto;
+display: block;
 }
 #grid.list { grid-template-columns: 1fr; }
-#grid.list .tile { flex-direction: row; gap: 10px; align-items: center; }
-#grid.list .tile svg { width: 64px; flex: none; }
+#grid.list .tile { flex-direction: row; gap: 10px; align-items: center; justify-content: flex-start; }
+#grid.list .tile svg { width: 48px; height: 48px; margin: 0; flex: none; }
 #grid.list .tile small { font-size: 12px; text-align: left; }
 
 #lib-tip {
@@ -714,7 +697,7 @@ box-shadow: 0 10px 25px #0004;
 /* ==========================================================================
 រចនាបថនិមិត្តសញ្ញាអគ្គិសនី SVG
 ========================================================================== */
-svg path, svg rect, svg circle, svg line { fill: none; stroke: var(--ink); stroke-width: 2; /* stroke-linecap: round; */ stroke-linejoin: round; }
+svg path, svg rect, svg circle, svg line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
 svg path[style="stroke:none"], svg path[style="stroke: none"] { stroke: none !important; stroke-width: 0 !important; }
 svg .w { stroke-width: 2.6; cursor: pointer; }
 svg .dot { stroke: none; }
@@ -865,6 +848,7 @@ color: #4ade80;
 background: rgba(245, 158, 11, 0.18);
 color: #fbbf24;
 }
+
 /* ក្រឡាពណ៌ប្រភពភ្លើង ២ ជួរឈរ */
 .set-clr-grid {
 display: grid;
@@ -908,10 +892,11 @@ border-top: 1px solid var(--grid);
 display: flex;
 justify-content: flex-start;
 }
+
 /* ពេលកំពុង Simulation៖ បង្ហាញពណ៌ស្រអាប់លើប៊ូតុងកែប្រែផ្សេងៗ លើកលែងតែ ដំណើរការ/ឈប់ និង នាំចេញ */
 body.simulating #tb [data-a]:not([data-a="run"]):not([data-a="savefile"]):not([data-a="savefileas"]):not([data-a="capture"]),
 body.simulating #menubar [data-a]:not([data-a="run"]):not([data-a="savefile"]):not([data-a="savefileas"]):not([data-a="capture"]),
 body.simulating #prop-dock {
-  opacity: 0.35;
-  pointer-events: none;
+opacity: 0.35;
+pointer-events: none;
 }
