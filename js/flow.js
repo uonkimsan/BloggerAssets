@@ -26,8 +26,11 @@ export function computeFlow(state, D, tp) {
       else srcs.push(t[0]);
     }
     if (d.multiSrc) {
+      const isPs = e.type && e.type.toLowerCase().includes('powersupply');
       d.multiSrc.forEach((ph, i) => {
         if (!ph || !t[i]) return;
+        // ប្រសិនបើជា Power Supply (4P/8P) ហើយជើង + ឬ - មិនមានភ្លើងចេញទេ (គ្មាន AC ចូល) កុំបញ្ចូលជាប្រភពចរន្ត
+        if (isPs && (ph === 'P' || ph === 'M') && !live.nm(t[i]).has(ph)) return;
         req.add(t[i]);
         if (ph === 'N' || ph === 'M') nSrcs.push(t[i]);
         else srcs.push(t[i]);
