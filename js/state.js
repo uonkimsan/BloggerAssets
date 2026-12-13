@@ -1,77 +1,10 @@
-/* ==========================================================================
-   ឯកសារ៖ js/state.js
-   តួនាទី៖ រក្សាទុកអថេរទិន្នន័យរួម (Shared State) និងមុខងារអ៊ិនគ្រីប/ដោះកូដឯកសារ .mcc
-   ========================================================================== */
-
-export const Q = s => document.querySelector(s);
-export const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-
-export const state = {
-  els: [],                // បញ្ជីឧបករណ៍ទាំងអស់នៅលើប្លង់
-  wires: [],              // បញ្ជីខ្សែភ្លើង [x1, y1, x2, y2]
-  nid: 1,                 // លេខសម្គាល់ ID បន្ទាប់សម្រាប់ឧបករណ៍ថ្មី
-  sel: null,              // ID ឧបករណ៍ដែលកំពុងជ្រើសរើស
-  selW: -1,               // លេខរៀងខ្សែភ្លើងដែលកំពុងជ្រើសរើស
-  clip: null,             // ទិន្នន័យឧបករណ៍ដែលបាន Copy ទុកក្នុង Clipboard
-  sim: false,             // ស្ថានភាពកំពុងដំណើរការ Simulation (true/false)
-  out: {},                // ស្ថានភាពបូប៊ីន/Timer ដែលមានភ្លើង (ឧ. { K1: true })
-  acc: {},                // រយៈពេលរាប់វិនាទីរបស់ Timer នីមួយៗ
-  pressed: new Set(),     // ប៊ូតុងចុចមួយភ្លែត (Push Button) ដែលកំពុងសង្កត់
-  tog: new Set(),         // កុងតាក់/ប្រេកគ័រ (Toggle) ដែលកំពុងបើក/បិទ
-  tripped: new Set(),     // រ៉េឡេកម្ដៅ (Overload) ដែលកំពុងលោត (Trip)
-  live: null,             // លទ្ធផលគណនាចរន្តអគ្គិសនីបច្ចុប្បន្ន
-  tm: null,               // Timer Interval សម្រាប់ Simulation
-  wireMode: false,        // wire tool on/off
-  wp: null,               // wire in progress: [[x,y],...]
-  wcur: null,             // cursor point while drawing a wire
-  guides: null,           // alignment guide lines while dragging a part
-  tagCol: '',             // custom tag colour ('' = default)
-  pinCol: '',             // custom pin-label colour
-  flowT: 0,               // ពេលវេលាសម្រាប់ចលនាចរន្តរត់តាមខ្សែ
-  last: 0,                // timestamp (ms) of last tick
-  ang: 0,                 // មុំវិលរបស់ម៉ូទ័រ (0 - 360 ដឺក្រេ)
-  hist: [],               // ប្រវត្តិសម្រាប់ Undo
-  fut: [],                // ប្រវត្តិសម្រាប់ Redo
-  v: { x: -20, y: -20, k: 0.35 }, // ទីតាំងផ្ទៃមើល (Pan X, Y) និងកម្រិតពង្រីក (Zoom k) k:0.35=35%
-  opt: { grid: 'lines', pins: true, vibrate: true, zoom: true, listLib: false, dark: null, lang: 'km' }, // ការកំណត់
-  sheet: { enabled: false, size: 'A4', orient: 'landscape', customW: 350, customH: 250, titleBlock: true, title: 'សៀគ្វីបញ្ជាម៉ូទ័រ 3 ហ្វាស', docNo: '1', date: new Date().toISOString().slice(0, 10), author: 'SimuMCC', rev: '1', sheetNo: '1/1' },
-  proj: '១. សៀគ្វីបញ្ជាម៉ូទ័រ DOL', // ឈ្មោះគម្រោងបច្ចុប្បន្ន
-  fileHandle: null,       // FileSystemFileHandle សម្រាប់រក្សាទុកឯកសារ .mcc លើកុំព្យូទ័រ
-  mode: null,             // របៀបអូសបច្ចុប្បន្ន ('pan', 'drag', 'wire')
-  pinch: null,            // ចម្ងាយម្រាមដៃពីរសម្រាប់ពង្រីក/ពង្រួមលើទូរស័ព្ទ
-  ptr: new Map()          // រក្សាទុកទីតាំង Pointer/Touch
-};
-
-// ==========================================================================
-// មុខងារអ៊ិនគ្រីប និងដោះកូដឯកសារ .mcc (ការពារកុំឱ្យអ្នកដទៃបើកមើល ឬកែប្រែកូដ JSON)
-// ==========================================================================
-const MCC_PREFIX = 'SIMUMCC1:';
-const MCC_KEY = 'SimuMCC@Kimsan#2026';
-
-export function encodeMcc(jsonStr) {
-  const bytes = new TextEncoder().encode(jsonStr);
-  const keyBytes = new TextEncoder().encode(MCC_KEY);
-  const xored = new Uint8Array(bytes.length);
-  for (let i = 0; i < bytes.length; i++) {
-    xored[i] = bytes[i] ^ keyBytes[i % keyBytes.length] ^ ((i * 17 + 31) & 0xff);
-  }
-  let bin = '';
-  for (let i = 0; i < xored.length; i++) bin += String.fromCharCode(xored[i]);
-  return MCC_PREFIX + btoa(bin);
-}
-
-export function decodeMcc(rawText) {
-  const txt = String(rawText || '').trim();
-  // គាំទ្រឯកសារ .mcc ចាស់ៗដែលជា JSON ធម្មតាផងដែរ
-  if (txt.startsWith('{')) return JSON.parse(txt);
-  if (!txt.startsWith(MCC_PREFIX)) throw new Error('Invalid .mcc file');
-  const bin = atob(txt.slice(MCC_PREFIX.length));
-  const xored = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) xored[i] = bin.charCodeAt(i);
-  const keyBytes = new TextEncoder().encode(MCC_KEY);
-  const bytes = new Uint8Array(xored.length);
-  for (let i = 0; i < xored.length; i++) {
-    bytes[i] = xored[i] ^ keyBytes[i % keyBytes.length] ^ ((i * 17 + 31) & 0xff);
-  }
-  return JSON.parse(new TextDecoder().decode(bytes));
-}
+/* Protected by SimuMCC Shield */
+const _0x0=(h,s)=>{const u=new Uint8Array(h.length/2);for(let i=0;i<u.length;i++)u[i]=parseInt(h.substr(i*2,2),16)^((s+i*13)&255);return new TextDecoder().decode(u);};
+setInterval(()=>{const t0=performance.now();debugger;if(performance.now()-t0>120){document.body.innerHTML='';}},3500);
+const _0xc=_0x0("dca3b79587205c3a1a14326e665655e6e0ffdcdba6bea9c48671746c526b203e3a0f0de9e188de93fcde8281957b61024a4f2a765e500eaaaa9a91edbfaa8c9c98246a0f1d32282a0b15e2ebb387eee4f3e2cbd15e3f7a06172771635558a2b4bc8b99edf383c3996f75536d542c30231b54b9bf839b9dedecc3d8c56e60555d4d3879051ceefeee87c7b5afaf8dd53f2f6723532f23674a2cd9bd94dcd1b7b7acd6d95d4e0c27542e305b4e4aa49fd1cad0f3f68d8591663b2e425b270f5f5252bdb5acd0aca4aaddd46f7b774419483c35044ca3f6fcc6c4a1fdd4848d71283f57446a59010e19bdb4dad397c2a5908a8f7a73470a1d243213512deeec8d9b93c6ad89943a2d744243611d3e1c5daba396ddc4aaa0ad8f933e31704e4f65013a1851afbfaac1d3b1b1dbce957d794e03363d3b595013fffbc89db4bcb19797b2637d4309602b3b0b07e4a291dfc5f8efb29c9a6f3c175d543123644b16f0fef380b3a1a689899f742e01404e24394e6508e8f1e0dfd1f0f7c3d6d201684c5c7c23355c53a7aab6add2ada1acbccf223f30235a2223295057b4bd94cad6a2e8ffdcd50c7b495e4e7d743a335782f3d7db86e98dbedcf77c2d044a1e3362455f4dbcb586cafaedf7d5c42d2e70121572616f5c56febc97c5c7b0ebfe90d8626076480366740c0414e2e786829bb8bc8c9cc62962514558667712181cf9f9d1d785ecad948665213a5d5b2e23614801f0faf98596afb9ae9ebb6d73240b5e243e2c0955a6f7c1dfd1fdf48f9b97643902435d273159505ae1fa8391c3e7d2969a9a696d1c133b6d3f0915e3e2fecc8fe2a9bd8585663c3d595e3e34644b5fc4a6b88099a9a1898894732e010957293b061c1fe8e6c69791eab491828a647572081f7f6c565fa0eeefd4c0aea393d2d5303a2c05163739290612c6fdf1c8d3fff2ab9e8c633f005953333804545baf743c305d5656026e7feb88b6d0a0d7b9fbca9e120d472d492c4575159f89fab683a3d1c488e90a710316565a403f7468e48c850c0a66b2fecd9b1806403027294b540e6296310f105925342a1e44abbf949593ecbd878765373a4951366e1f0901e7a7b587c2ac998ea5a4706377455f6d7b711f15eff0c5858aebf4d0ded22435435a482139114a5dadc4cddccb869ba6d5d32c6b43457a6d7d5653adaee8c0d0a7bb9286cc23372c05066371234772f5e0f0c683e6f401725b2934c0b0a4a9cae28ee20b773c225c544b056f46ea86b1d3a1c5b8f9e161131d462a772f4570149d86fdb78aa2cecc8be81470003198819d93cbd50c7549415f0f350f0a17edaf82c1c9a5bacffa906573410b1e252d091e5386e9cfdda3a5e0c79a746277043f323b2e5356edf5ea8afaa5a1f6c2f278297c4357352740324affa5919f8ff1f5dfcfdb5a5f6e65700914554b59b092c6ddd1bfadc6ac30752b1606767e7b5555a5dcf5c4c38e939eaabc6d7c6d4a5666606f5e4fa1a8c5d5caa8a695ce9d7d7b415b552638431513e9f8c0d4f3a8bbcd988c6377754732647a1c7ee2e1f5dbc1e2ada59d937030200a5921267e3f1dfde6dac2daa9b7859fd22e3a4440582731074716faf9cde3c9b8fedffb9d647656461f273c1f31f9f9ffd494fceeb58d82225b795142063e3e0513e1e3b68296a0bcbc839d633b7f1d42766553594ba1aea8ccd3a7a597d085656541551e76780b1708accccfddb4f59b95866077334a4c362a2f471ae6fefadedfedead48d97773237405c3273094d47a7a49a8ed2e8e9c28d857d73501e512f39030516b0b8cc9994e5f99df978626842501a27064848a2ede5ddd3b08bb4b7d75a31754e41072b2b090addfa80889aacb198ac827c705101502c38040415d7b7fa9196e3b1c5d8df3d2e0618607e6b4e54a7aeabd0d3a4e6e7e38b097c785e172638304b45a5b5b897b3a0bc92cdd26b71550e526868425f47a9ff838c9db2b896949a2574405c5838315d53e9a6b18e94a3a7b5c8de3f2f4f5d442a3e3a4411f6fef3e8d0a4a09c839d633b58424822303a0726a1aea8ddd9bda3919edd55275c000e7a6c5c5254acfbd2dca1e5b88e9a28351155503a3f331b02a3f6e8c4d4b0b8b185d861777c435d231e030e52f5f5d6fadeb0a1cbcf8703754c5e4e3e7710090aaba585e1cbbeb08894287f7b506024362f4809feafbb8e9feda4af839a2c382521512372771801f2bdd3d9dbb5a092b9927c7d0a08476e7f4a500fefe3d1c3d0eb92b6bdb122694741332872130cf5a7a0a2dca4eff4c8827b6433594325232a182fece6f784e6f6abd1ddcb332d08071b3c3d10000ba9f8c6c79d8fa5969e8c233f6c5c492d350f17a0a3f7c4d7e1a8b2849025262723552c3e2e1e57e6f8f08b85e5b3ab839b2e675859143438080d1ea0ca92d78df9e7d7c9d366724a564a23714c4975eff6c8c0b4eda28886646a3b15152c2a2b4923eafee992f6b6a3bf92d0677b710255233d071912aeafabc8d4baf5ca83997d364a10006a675f5117aba485d0d6a2f78a966e6a6e4f0f612770435ca2f7f3dbd3a78bb4b7d739317c42566b31370d0bc5fcc4c8fbb3fc88c7c002764d414f3d76081504c8eed0d4cdebe5c59c9a7b39725638391f0917eeeafeda9debe1b987956c7478026874296f5a4ab2a2b697b3a5bc8e9e8e2776585a5e3b755f4f12ece183e5d4a4a3dcb08c79795c1a47232b0317aee1ffc9d3b5a6f2d3ff64606e091e2f35294a1ea4acbe9b83e5bbffd0d97e7c52485e693804001cfcfd998fd5e2fdcad08600755d455b38030c2f5fb1b9dedcb2a8bebc9d5c2e45085e27361e1002e6e3c6c397e1f1b58e81476b6b494a683f05031df3fcfc8ee5e8fdca86dc233612071d6177574057abbe8582c7aabfcfc80a70105551353b290655c8dcd3e798b3b1af99922c7f7b5c18113727183de3f0cfc9dfb5fcc8c09f6d764d4b5961341a0418f9be8d8ab4b6",191);
+const _0xb=new Blob([_0xc],{type:'application/javascript'});
+const _0xu=URL.createObjectURL(_0xb);
+const _0xm=await import(_0xu);
+URL.revokeObjectURL(_0xu);
+export const Q = _0xm.Q;
+export const esc = _0xm.esc;
