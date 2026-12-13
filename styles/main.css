@@ -900,3 +900,50 @@ body.simulating #prop-dock {
 opacity: 0.35;
 pointer-events: none;
 }
+
+/* របារបញ្ជា Smart Wire (Cancel / Confirm) */
+#wire-bar {
+position: absolute;
+bottom: 54px;
+left: 50%;
+transform: translateX(-50%);
+z-index: 26;
+display: inline-flex;
+align-items: center;
+gap: 10px;
+padding: 6px 10px;
+background: var(--panel);
+border: 1px solid var(--grid);
+border-radius: 16px;
+box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+}
+#wire-bar[hidden] { display: none !important; }
+#wire-bar button {
+height: 38px;
+padding: 0 16px;
+border-radius: 12px;
+border: 1px solid var(--grid);
+font-size: 13.5px;
+font-weight: 700;
+cursor: pointer;
+display: inline-flex;
+align-items: center;
+gap: 6px;
+transition: transform 0.1s, background 0.15s;
+}
+#wire-bar button:active { transform: scale(0.96); }
+#wire-bar .wb-cancel {
+background: var(--bg);
+color: var(--ink);
+}
+#wire-bar .wb-ortho {
+background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+color: var(--accent);
+border-color: var(--accent);
+padding: 0 11px;
+}
+#wire-bar .wb-confirm {
+background: #2563eb;
+border-color: #2563eb;
+color: #ffffff;
+}
