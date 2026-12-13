@@ -81,7 +81,7 @@ export function solve() {
     }
   });
 
-  // ម៉ាស៊ីនភ្លើង 3 ហ្វាស (Generator: OFF / ON / AUTO តាមជើង C1-C2)
+  // ម៉ាស៊ីនភ្លើង 3 ហ្វា (Generator: OFF / ON / AUTO តាមជើង C1-C2)
   const genRunning = new Set();
   state.els.forEach(e => {
     if (e.type !== 'ic_generator3ph') return;
@@ -165,7 +165,7 @@ export function solve() {
     const d = D[e.type], T = tp(e);
     if (!d || !d.ld || short || T.length < 2) return false;
 
-    // បន្ទុក 1 ហ្វាស / DC (បូប៊ីន, ចង្កៀង, ម៉ូទ័រ 1 ហ្វាស, ម៉ូទ័រ DC)
+    // បន្ទុក 1 ហ្វា / DC (បូប៊ីន, ចង្កៀង, ម៉ូទ័រ 1 ហ្វា, ម៉ូទ័រ DC)
     if (d.ld == 1) {
       const a = nm(T[0][0] + ',' + T[0][1]), b = nm(T[1][0] + ',' + T[1][1]);
       if (!a.size || !b.size) return false;
@@ -199,7 +199,7 @@ export function solve() {
       }
       const isStar = vis.has(k4) && vis.has(k5);
 
-      // ពិនិត្យការតបែបត្រីកោណ (Delta): ជើងក្រោមទាំង ៣ មានហ្វាសខុសពីជើងលើរៀងៗខ្លួន (U1!=W2, V1!=U2, W1!=V2)
+      // ពិនិត្យការតបែបត្រីកោណ (Delta): ជើងក្រោមទាំង ៣ មានហ្វាខុសពីជើងលើរៀងៗខ្លួន (U1!=W2, V1!=U2, W1!=V2)
       const botPh = [getPh(T[3]), getPh(T[4]), getPh(T[5])];
       const isDelta = new Set(botPh.filter(Boolean)).size === 3 &&
                       botPh[0] !== topPh[0] && botPh[1] !== topPh[1] && botPh[2] !== topPh[2];
@@ -226,7 +226,7 @@ export function solve() {
       return false;
     }
 
-    // ម៉ូទ័រ 3 ហ្វាសធម្មតា (3 ជើង U, V, W)
+    // ម៉ូទ័រ 3 ហ្វាធម្មតា (3 ជើង U, V, W)
     const ph = T.slice(0, 3).map(getPh);
     if (new Set(ph.filter(Boolean)).size < 3) return false;
     const idx = ph.map(x => ['L1', 'L2', 'L3'].indexOf(x));
@@ -234,7 +234,7 @@ export function solve() {
     return { on: true, dir };
   };
 
-  // ៦. គណនាស្ថានភាពបូប៊ីន (Coil, Timer, Flasher, Latch), រ៉េឡេការពារបាត់ហ្វាស និងប្រេកគ័រ CB (Aux Contacts)
+  // ៦. គណនាស្ថានភាពបូប៊ីន (Coil, Timer, Flasher, Latch), រ៉េឡេការពារបាត់ហ្វា និងប្រេកគ័រ CB (Aux Contacts)
   const next = {};
   if (!state.latchPrev) state.latchPrev = {};
 
@@ -270,7 +270,7 @@ export function solve() {
       return;
     }
 
-    // រ៉េឡេការពារបាត់ហ្វាស (Phase Failure Relay): ពិនិត្យ 3 ជើងលើ (L1, L2, L3)
+    // រ៉េឡេការពារបាត់ហ្វា (Phase Failure Relay): ពិនិត្យ 3 ជើងលើ (L1, L2, L3)
     if (e.type === 'ic_phaseFailure') {
       const T = tp(e);
       if (!short && T.length >= 3) {

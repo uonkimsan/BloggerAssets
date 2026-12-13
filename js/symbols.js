@@ -423,8 +423,8 @@ export function applyIcons(D, G, COL) {
       else if (name === 'sourceL1L2L3') multiSrc = ['L3', 'L2', 'L1'];
       else if (name === 'sourceL1L2L3N') multiSrc = ['L3', 'L2', 'L1', 'N'];
       else if (name === 'generator3ph') multiSrc = ['L1', 'L2', 'L3', 'N', null, null];
-      else if (name === 'powerSupply2') multiSrc = ['L1', 'P', 'N', 'M'];
-      else if (name === 'powerSupply') multiSrc = ['L1', 'P', 'N', 'P', 'L2', 'M', 'PE', 'M'];
+      else if (name === 'powerSupply2') multiSrc = [null, 'P', null, 'M'];
+      else if (name === 'powerSupply') multiSrc = [null, 'P', null, 'P', null, 'M', 'PE', 'M'];
     }
 
     let tmMode = 0;

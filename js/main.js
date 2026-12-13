@@ -12,6 +12,10 @@ import { load as loadSettings, apply as applySettings, settingsUI, bindSettings,
 import { initShell, setRunUi, toggleLang, toggleTheme, keysHelp, refresh as refreshShell } from './shell.js';
 import { LIBRARY_CATEGORIES, LIBRARY_ITEMS, applyLibraryConfig } from './library.js';
 import { playSfx, resetSoundState } from './sound.js';
+import { exportUI, bindExportUI, exportPDF, exportPNG, exportJPG } from './export.js';
+import { ensureSheet, sheetSettingsUI, bindSheetSettings } from './sheet.js';
+import { openWorkspaceUI, saveToWorkspace } from './workspace.js';
+import { getLicenseStatus, requirePro, licenseUI, bindLicenseUI, checkAdminKeyGen, FREE_MAX_ELS } from './license.js';
 
 const vib = (ms = 12) => { if (state.opt.vibrate && navigator.vibrate) navigator.vibrate(ms); };
 
@@ -23,7 +27,7 @@ let tmListOpen = true;
 let setListOpen = false;
 let tagSearchQuery = '';
 
-// បញ្ជីស្តង់ដារ IEC 81346 Prefixes ទាំង ១៣ ក្រុម (រួមទាំងក្រុម Other: E, N, Z, XX)
+// បញ្ជីស្តង់ដារ IEC 81346 Prefixes ទាំង ១៣ ក្រុម
 const IEC_81346_GROUPS = [
   { title: 'CONTACTORS AND RELAYS', items: [
     ['KM', 'មេកុងតាក់ទ័រ (Main Contactor)'], ['KA', 'រ៉េឡេជំនួយ (Auxiliary Relay)'],
@@ -146,7 +150,7 @@ function splitIecTag(tag) {
   return { prefix: m[1].toUpperCase(), num: m[2] || '' };
 }
 
-// រកលេខរៀងបន្ទាប់ដោយស្វ័យប្រវត្តិសម្រាប់ Prefix មួយ (ឧ. បើមាន KM1 ហើយ -> ផ្តល់លេខ 2)
+// រកលេខរៀងបន្ទាប់ដោយស្វ័យប្រវត្តិសម្រាប់ Prefix មួយ
 function nextIecNum(prefix, selfId) {
   let n = 1;
   while (state.els.some(el => el.id !== selfId && String(el.tag || '').replace(/^-+/, '').toUpperCase() === prefix + n)) {
@@ -210,14 +214,16 @@ function warnDuplicateTag(targetEl, rawNewTag, dupEl, prevTag = '') {
 
 const ser = () => JSON.stringify({
   app: 'SimuMCC',
-  version: 1,
+  version: 2,
   name: state.proj,
+  sheet: ensureSheet(),
   els: state.els,
   wires: state.wires,
   nid: state.nid
 }, null, 2);
 
 function tbar() {
+  window.__simuSheet = ensureSheet();
   refreshShell();
 }
 function push() {
@@ -242,16 +248,96 @@ const LS = {
   keys: () => { try { return Object.keys(localStorage).filter(k => k.startsWith('rly:')); } catch (_) { return []; } }
 };
 
-function flash(m) { stat(m); setTimeout(() => stat(), 2200); }
+// ប្រព័ន្ធ Notification Toast ជូនដំណឹងខាងលើអេក្រង់
+let toastTimer = null;
+function notify(msg, type = 'info') {
+  stat(msg);
+  let box = Q('#simu-toast');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'simu-toast';
+    document.body.appendChild(box);
+  }
+  const bg = type === 'warn' ? '#d97706' : (type === 'ok' ? '#059669' : '#0284c7');
+  box.style.cssText =
+    `position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:99999;` +
+    `padding:9px 16px;border-radius:12px;background:${bg};color:#fff;` +
+    `font-size:13px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.38);` +
+    `max-width:calc(100vw - 24px);text-align:center;pointer-events:none;transition:opacity .2s`;
+  box.textContent = msg;
+  box.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    box.style.opacity = '0';
+    stat();
+  }, 2400);
+}
 
+function flash(m) { notify(m, 'info'); }
+
+function openLicenseDialog(blockedFeature = '') {
+  panel();
+  const st = getLicenseStatus();
+  modal(
+    st.isPro ? '👑 អាជ្ញាប័ណ្ណ SimuMCC PRO' : '👑 ដំឡើងទៅជា SimuMCC PRO',
+    licenseUI(blockedFeature),
+    () => {
+      bindLicenseUI(res => {
+        A.mclose();
+        refreshShell();
+        notify(`🎉 អបអរសាទរ! បានដំណើរការ ${res.plan} ដោយជោគជ័យ!`, 'ok');
+      }, modal);
+    }
+  );
+}
+
+// បង្ហាញសេចក្តីណែនាំសម្រាប់ការប្រើប្រាស់ Smart Wire Tool
 function wmHint() {
+  const isEn = state.opt?.lang === 'en';
   stat(state.wp
-    ? 'ចុចកន្លែងទំនេរ = បន្ថែមកែង · ចុចជើង = បញ្ចប់ខ្សែ · ចុចចំណុចចុងក្រោយម្តងទៀត = ថយក្រោយ'
-    : 'របៀបគូរខ្សែ៖ ចុចជើងឧបករណ៍ ដើម្បីចាប់ផ្តើម');
+    ? (isEn ? 'Tap points to route wire · Tap ✓ Confirm to finish' : 'ចុចបន្ថែមចំណុចកែងខ្សែ · ចុច ✓ Confirm ដើម្បីបញ្ចប់')
+    : (isEn ? 'Smart Wire: Tap anywhere or a terminal to start' : 'Smart Wire៖ ចុចលើជើងឧបករណ៍ ឬកន្លែងណាមួយដើម្បីចាប់ផ្តើម'));
+}
+function syncWireBar() {
+  let bar = Q('#wire-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'wire-bar';
+    bar.hidden = true;
+    bar.innerHTML =
+      `<button type="button" class="wb-cancel" id="wb-cancel">✕ Cancel</button>` +
+      `<button type="button" class="wb-ortho" id="wb-ortho" title="ប្តូរកែង 90° / សេរី">∟ 90°</button>` +
+      `<button type="button" class="wb-confirm" id="wb-confirm">✓ Confirm</button>`;
+    const wrap = Q('#wrap');
+    if (wrap) wrap.appendChild(bar);
+    Q('#wb-cancel').onclick = () => setWireMode(false);
+    Q('#wb-ortho').onclick = () => {
+      state.smartOrtho = state.smartOrtho === false ? true : false;
+      Q('#wb-ortho').textContent = state.smartOrtho ? '∟ 90°' : '╱ Free';
+      draw();
+    };
+    Q('#wb-confirm').onclick = () => {
+      if (state.wp && state.wp.length >= 2) {
+        push();
+        addPolyline(state.wp, state.smartOrtho !== false);
+        vib(10);
+      }
+      setWireMode(false);
+    };
+  }
+  bar.hidden = !state.wireMode || !!state.sim;
+  const orthoBtn = Q('#wb-ortho');
+  if (orthoBtn) orthoBtn.textContent = state.smartOrtho !== false ? '∟ 90°' : '╱ Free';
 }
 function setWireMode(on) {
-  state.wireMode = on; state.wp = null; state.wcur = null; state.mode = null; state.tapWireStart = null;
+  state.wireMode = on;
+  state.wp = null;
+  state.wcur = null;
+  state.mode = null;
+  state.tapWireStart = null;
+  if (state.smartOrtho === undefined) state.smartOrtho = true;
   const b = Q('#wm'); if (b) b.classList.toggle('on', on);
+  syncWireBar();
   if (on) { state.sel = null; state.selW = -1; sheet(); wmHint(); } else stat();
   refreshShell();
   draw();
@@ -293,22 +379,35 @@ function run() {
 // បន្ថែមឧបករណ៍ថ្មីទៅកណ្ដាលអេក្រង់ ឬទីតាំងដែលបានទម្លាក់ (Drag & Drop)
 function place(t, customText = '', dropGrid = null, keepLibOpen = true) {
   if (state.sim) {
-    flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន');
+    notify('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន', 'warn');
     return;
   }
+  const lic = getLicenseStatus();
+  if (!lic.isPro && state.els.length >= FREE_MAX_ELS) {
+    openLicenseDialog(`ដាក់ឧបករណ៍លើសពី ${FREE_MAX_ELS} គ្រឿង`);
+    return;
+  }
+  if (!Number.isFinite(state.v.k) || state.v.k <= 0) state.v.k = 0.8;
+  if (!Number.isFinite(state.v.x)) state.v.x = -40;
+  if (!Number.isFinite(state.v.y)) state.v.y = -40;
   push(); vib();
   state.tapWireStart = null;
   const svg = Q('#cv'), d = D[t], r = svg.getBoundingClientRect();
+  const vw = r.width || window.innerWidth || 800;
+  const vh = r.height || window.innerHeight || 600;
   const isHoriz2Pin = d.k !== 'M' && d.t && d.t.length === 2 && d.t[0][1] === d.t[1][1] && d.t[0][0] !== d.t[1][0];
   const defR = isHoriz2Pin ? 1 : 0;
 
-  const x = dropGrid ? dropGrid[0] : Math.round((state.v.x + (r.width || 800) / state.v.k / 2) / G);
-  const y = dropGrid ? dropGrid[1] : Math.round((state.v.y + (r.height || 600) / state.v.k / 2) / G);
-
-  const newTag = d.pre === undefined ? '' : (d.pre + nextIecNum(d.pre, -1)).slice(0, 8);
+  const x = dropGrid ? dropGrid[0] : Math.round((state.v.x + vw / state.v.k / 2) / G);
+  const y = dropGrid ? dropGrid[1] : Math.round((state.v.y + vh / state.v.k / 2) / G);
+  const autoTag = d.pre ? (d.pre + nextIecNum(d.pre, -1)).slice(0, 8) : '';
   state.els.push({
-    id: state.nid, type: t, x, y, r: defR,
-    tag: newTag,
+    id: state.nid,
+    type: t,
+    x,
+    y,
+    r: defR,
+    tag: autoTag,
     sec: 3,
     locked: false,
     ...(d.isText ? {
@@ -338,7 +437,7 @@ function reorder(front) {
   sheet(); draw();
 }
 
-// ផ្ទាំង Properties ខាងស្តាំ (បើកលុះត្រាតែចុចប៊ូតុង Properties នៅជ្រុងលើខាងស្តាំ ឬខ្ទាស់ Pin)
+// ផ្ទាំង Properties ខាងស្តាំ
 function sheet() {
   const sh = Q('#sh') || Q('#sheet');
   const body = Q('#sh-body') || sh;
@@ -346,7 +445,6 @@ function sheet() {
   refreshShell();
   if (!sh) return;
 
-  // ពេលកំពុង Simulation៖ បង្ហាញផ្ទាំងបញ្ជា Generator ឬកុងតាក់ ៣ ទីតាំងនៅនឹងថ្កល់ខាងឆ្វេងរបារពង្រីក (− ⊡ +)
   if (state.sim) {
     if (propToggleBtn) propToggleBtn.classList.remove('has-sel');
     const gen = state.els.find(a => a.id == state.genSel && (a.type === 'ic_generator3ph' || a.type === 'ic_switch3p0' || a.type === 'ic_switch3p'));
@@ -388,14 +486,12 @@ function sheet() {
     propToggleBtn.classList.toggle('act', propOpen);
   }
 
-  // បិទផ្ទាំង Properties ប្រសិនបើអ្នកប្រើមិនទាន់ចុចប៊ូតុង Properties (លើកលែងតែបានខ្ទាស់ Pin)
   if (!propOpen && !propPinned) {
     sh.hidden = true;
     return;
   }
   sh.hidden = false;
 
-  // ករណីមិនទាន់បានជ្រើសរើសឧបករណ៍ ឬខ្សែភ្លើង
   if (!e && state.selW < 0) {
     body.innerHTML =
       renderTagSearchBox() +
@@ -408,7 +504,6 @@ function sheet() {
     return;
   }
 
-  // ករណីជ្រើសរើសខ្សែភ្លើង
   if (!e) {
     body.innerHTML =
       renderTagSearchBox() +
@@ -422,7 +517,6 @@ function sheet() {
 
   const d = D[e.type];
 
-  // ករណីជ្រើសរើសអក្សរចំណាំ (Text Label)
   if (d.isText) {
     const curFont = e.fontFamily || "'Noto Sans Khmer', sans-serif";
     const curCol = e.fontColor || '#38bdf8';
@@ -440,7 +534,7 @@ function sheet() {
 
     body.innerHTML =
       `<div class="prop-card">
-        <div style="font-weight:700;font-size:14px;color:var(--accent)">${esc(d.nm)} ${e.locked ? '🔒' : ''}</div>
+        <div style="font-weight:700;font-size:14px;color:var(--accent)">${esc(d.nm)} ${e.locked ? '(ជាប់សោរ)' : ''}</div>
       </div>` +
       `<div class="prop-card">
         <div class="prop-sec-lbl">កែប្រែអក្សរ (Text Properties)</div>
@@ -470,7 +564,6 @@ function sheet() {
     return;
   }
 
-  // ករណីជ្រើសរើសឧបករណ៍អគ្គិសនីទូទៅ
   const termPts = d.t || [];
   const connStates = termPts.map((_, idx) => traceTerminalConnections(e, idx));
   const connectedCount = connStates.filter(x => x.connected).length;
@@ -480,7 +573,7 @@ function sheet() {
   let html =
     renderTagSearchBox() +
     `<div class="prop-card">
-      <div style="font-weight:700;font-size:14px;color:var(--accent)">${esc(e.tag ? (e.tag.startsWith('-') ? e.tag : '-' + e.tag) + ' ' : '')}${esc(d.nm)} ${e.locked ? '🔒' : ''}</div>
+      <div style="font-weight:700;font-size:14px;color:var(--accent)">${esc(e.tag ? (e.tag.startsWith('-') ? e.tag : '-' + e.tag) + ' ' : '')}${esc(d.nm)} ${e.locked ? '(ជាប់សោរ)' : ''}</div>
       <div style="font-size:11px;color:var(--muted)">${esc(catLabel)} • ${totalCount} terminals</div>
     </div>`;
 
@@ -500,7 +593,6 @@ function sheet() {
     }
     html += `</div>`;
 
-    // ផ្នែកជ្រើសរើសពណ៌អំពូលសញ្ញាតាមចិត្ត (Custom Indicator Color)
     if (d.k === 'L') {
       const defLampMap = { lamp: '#eab308', lampRun: '#10b981', lampStop: '#ef4444', lampTrip: '#f59e0b', lampBlue: '#3b82f6', lampWhite: '#f8fafc', ic_lampBlink: '#eab308' };
       const curLampCol = e.lampColor || defLampMap[e.type] || '#eab308';
@@ -528,7 +620,6 @@ function sheet() {
         </div>`;
     }
 
-    // ផ្នែក Settings (Rating & Curve) សម្រាប់ឧបករណ៍ការពារ (Protection: MCB, MPCB, Fuse, Overload)
     if (d.k === 'P') {
       const curRating = e.rating || '16 A';
       const curCurve = e.curve || 'Curve C';
@@ -572,7 +663,6 @@ function sheet() {
     }
   }
 
-  // បញ្ជីជើង Terminal ទាំងអស់៖ បង្ហាញពណ៌បៃតង (តភ្ជាប់ហើយ) ឬពណ៌ក្រហម (មិនទាន់តភ្ជាប់) + កន្លែងកែលេខជើង
   if (totalCount > 0) {
     const roleLabel = d.k === 'P' || d.k === 'T' || d.k === 'M' ? 'Power' : (d.k === 'S' ? 'Source' : 'Control');
     const allOk = connectedCount === totalCount;
@@ -609,7 +699,6 @@ function sheet() {
   body.innerHTML = html;
   bindTagSearchBox();
 
-  // ភ្ជាប់ Event កែប្រែ Prefix, លេខរៀង (#), ប៊ូតុង Apply, ពុម្ពអក្សរ, ទំហំ និងពណ៌ Tag
   const tgPre = Q('#tg-pre');
   const tgNum = Q('#tg-num');
   const tgApply = Q('#tg-apply');
@@ -704,7 +793,6 @@ function sheet() {
     };
   }
 
-  // ភ្ជាប់ Event ប្តូរពណ៌អំពូលសញ្ញា
   document.querySelectorAll('[data-lamp-col]').forEach(btn => {
     btn.onclick = () => {
       push();
@@ -737,7 +825,6 @@ function sheet() {
   bindPins(e, d);
 }
 
-// ប្រអប់ស្វែងរក Tag នៅផ្នែកខាងលើនៃផ្ទាំង Properties
 function renderTagSearchBox() {
   const q = tagSearchQuery.trim().toLowerCase();
   let resHtml = '';
@@ -823,8 +910,115 @@ function panel(m) {
   const bd = Q('#bd');
   if (bd) bd.hidden = m !== 'menu';
   const libBtn = Q('#libbtn');
-  if (libBtn) libBtn.classList.toggle('on', m === 'lib');
+  if (libBtn) {
+    libBtn.classList.toggle('on', m === 'lib');
+    libBtn.classList.toggle('act', m === 'lib');
+  }
   if (m == 'menu' && Q('#pn')) Q('#pn').textContent = state.proj;
+}
+
+// បង្កើតប៊ូតុង Floating Dock បណ្ណាល័យនៅជ្រុងលើខាងឆ្វេងនៃ Canvas Workspace ដូច Properties
+function setupLibCanvasDock() {
+  const wrap = Q('#wrap');
+  const libEl = Q('#lib');
+  if (!wrap || !libEl) return;
+
+  if (!Q('#lib-dock-css')) {
+    const st = document.createElement('style');
+    st.id = 'lib-dock-css';
+    st.textContent = `
+      #lib-dock {
+        position: absolute;
+        top: 50px;
+        left: 10px;
+        z-index: 22;
+        display: flex;
+        align-items: center;
+      }
+      #lib-dock button {
+        height: 38px;
+        padding: 0 12px;
+        border-radius: 11px;
+        border: 1px solid var(--grid);
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+        transition: all 0.15s;
+      }
+      #lib-dock button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      #lib-dock button.act, #lib-dock button.on {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+      #lib-dock button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      #lib {
+        top: 94px !important;
+        left: 10px !important;
+        max-height: calc(100% - 144px) !important;
+      }
+      .lib-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 4px 8px;
+        margin-bottom: 6px;
+        border-bottom: 1px solid var(--grid);
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--accent);
+      }
+      .lib-hdr button {
+        width: 26px;
+        height: 26px;
+        border-radius: 7px;
+        border: 1px solid var(--grid);
+        background: var(--bg);
+        color: var(--ink);
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .lib-hdr button:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  if (!Q('#lib-dock')) {
+    const dock = document.createElement('div');
+    dock.id = 'lib-dock';
+    dock.setAttribute('aria-label', 'Library Dock');
+    dock.innerHTML = `<button type="button" id="libbtn" data-a="lib" title="បណ្ណាល័យឧបករណ៍ (Library)">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7"/></svg>
+      <span>បណ្ណាល័យ</span>
+    </button>`;
+    wrap.appendChild(dock);
+  }
+
+  if (!libEl.querySelector('.lib-hdr')) {
+    const hdr = document.createElement('div');
+    hdr.className = 'lib-hdr';
+    hdr.innerHTML = `<span>📦 បណ្ណាល័យឧបករណ៍</span><button type="button" id="lib-close-btn" title="បង្រួមបណ្ណាល័យ">«</button>`;
+    libEl.insertBefore(hdr, libEl.firstChild);
+    Q('#lib-close-btn').onclick = () => panel(null);
+  }
 }
 
 function modal(t, h, f) {
@@ -852,6 +1046,10 @@ function load(d) {
     .filter(w => w.length === 4 && (w[0] !== w[2] || w[1] !== w[3]));
   if (state.sim) run();
   push();
+  if (d.sheet && typeof d.sheet === 'object') {
+    state.sheet = { ...ensureSheet(), ...d.sheet };
+  }
+  window.__simuSheet = ensureSheet();
   state.els = els; state.wires = wires;
   state.nid = Math.max(0, ...els.map(e => e.id)) + 1;
   state.sel = null; state.selW = -1; state.tapWireStart = null; sheet(); fitScreen();
@@ -879,7 +1077,6 @@ function sanitizeFileName(name) {
   return clean.toLowerCase().endsWith('.mcc') ? clean : clean + '.mcc';
 }
 
-// រក្សាទុកឯកសារ .mcc ជាទម្រង់អ៊ិនគ្រីប (ការពារកុំឱ្យអ្នកដទៃបើកមើលកូដ)
 async function saveMccToDisk(forceSaveAs = false) {
   panel();
   const data = encodeMcc(ser());
@@ -902,7 +1099,7 @@ async function saveMccToDisk(forceSaveAs = false) {
       LS.set('rly:' + state.proj, ser());
       vib(12);
       refreshShell();
-      flash('✓ បានរក្សាទុក៖ ' + handle.name);
+      notify('✓ បានរក្សាទុក៖ ' + handle.name, 'ok');
       return;
     } catch (err) {
       if (err.name === 'AbortError') return;
@@ -923,10 +1120,9 @@ async function saveMccToDisk(forceSaveAs = false) {
   LS.set('rly:' + state.proj, ser());
   vib(12);
   refreshShell();
-  flash('✓ បានទាញយក៖ ' + fileName);
+  notify('✓ បានទាញយក៖ ' + fileName, 'ok');
 }
 
-// អាន និងដោះកូដឯកសារ .mcc (គាំទ្រទាំងទម្រង់អ៊ិនគ្រីបថ្មី និង JSON ចាស់)
 function readMccText(text, fileName) {
   const parsed = decodeMcc(text);
   load(parsed);
@@ -934,7 +1130,7 @@ function readMccText(text, fileName) {
   state.savedAt = new Date();
   vib(12);
   refreshShell();
-  flash('✓ បានបើក៖ ' + (fileName || state.proj + '.mcc'));
+  notify('✓ បានបើក៖ ' + (fileName || state.proj + '.mcc'), 'ok');
 }
 
 async function openMccFromDisk() {
@@ -967,7 +1163,7 @@ async function openMccFromDisk() {
 const A = {
   menu: () => panel('menu'),
   lib: () => {
-    if (state.sim) { flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន'); return; }
+    if (state.sim) { notify('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន', 'warn'); return; }
     panel(Q('#lib').hidden ? 'lib' : null);
   },
   run, undo, redo,
@@ -976,24 +1172,47 @@ const A = {
   fit: fitScreen,
   close: () => panel(),
   mclose: () => Q('#md').hidden = true,
-  capture() { A.mclose(); capture(); },
+  license: () => openLicenseDialog(''),
+  capture() {
+    if (!requirePro('នាំចេញ PDF (HD) / PNG / JPG', openLicenseDialog)) return;
+    panel();
+    const isEn = state.opt?.lang === 'en';
+    modal(isEn ? 'Export HD PDF / PNG / JPG' : 'នាំចេញឯកសារ PDF (HD) / PNG / JPG', exportUI(), () => {
+      bindExportUI(fmt => {
+        A.mclose();
+        notify(`✓ កំពុងទាញយកឯកសារ ${fmt} កម្រិត HD...`, 'ok');
+      });
+    });
+  },
+  exportpdf: () => { if (requirePro('នាំចេញ PDF (HD)', openLicenseDialog)) exportPDF(); },
+  exportpng: () => { if (requirePro('នាំចេញ PNG', openLicenseDialog)) exportPNG(); },
+  exportjpg: () => { if (requirePro('នាំចេញ JPG', openLicenseDialog)) exportJPG(); },
   fullscr() { A.mclose(); document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); },
   fit2() { A.mclose(); fitScreen(); },
   openfile: () => openMccFromDisk(),
-  savefile: () => saveMccToDisk(false),
-  savefileas: () => saveMccToDisk(true),
+  savefile() {
+    saveToWorkspace(state.proj, ser());
+    refreshShell();
+    notify('✓ បានរក្សាទុកក្នុង Workspace៖ ' + state.proj, 'ok');
+  },
+  savefileas: () => A.saveas(),
   text: () => { if (!state.sim) place('txt', 'ចំណាំ'); },
   addtext: () => { if (!state.sim) place('txt', 'ចំណាំ'); },
   copy() {
     const e = state.els.find(a => a.id == state.sel);
-    if (!e) { flash('សូមចុចជ្រើសរើសឧបករណ៍លើប្លង់ជាមុនសិន'); return; }
+    if (!e) { notify('សូមចុចជ្រើសរើសឧបករណ៍លើប្លង់ជាមុនសិន', 'warn'); return; }
     state.clip = JSON.parse(JSON.stringify(e));
     vib(10);
-    flash('✓ បានចម្លងឧបករណ៍៖ ' + (e.tag || D[e.type]?.nm || ''));
+    notify('✓ បានចម្លងឧបករណ៍៖ ' + (e.tag || D[e.type]?.nm || ''), 'ok');
   },
   paste() {
-    if (state.sim) { flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន'); return; }
-    if (!state.clip) { flash('មិនទាន់មានទិន្នន័យចម្លងទេ (ចុច Copy ជាមុន)'); return; }
+    if (state.sim) { notify('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន', 'warn'); return; }
+    if (!state.clip) { notify('មិនទាន់មានទិន្នន័យចម្លងទេ (ចុច Copy ជាមុន)', 'warn'); return; }
+    const lic = getLicenseStatus();
+    if (!lic.isPro && state.els.length >= FREE_MAX_ELS) {
+      openLicenseDialog(`ដាក់ឧបករណ៍លើសពី ${FREE_MAX_ELS} គ្រឿង`);
+      return;
+    }
     push();
     const svg = Q('#cv'), r = svg.getBoundingClientRect();
     const cx = Math.round((state.v.x + (r.width || 800) / state.v.k / 2) / G);
@@ -1016,19 +1235,19 @@ const A = {
     state.selW = -1;
     vib(10);
     sheet(); draw();
-    flash('✓ បានបិទភ្ជាប់ឧបករណ៍' + (c.tag ? '៖ -' + c.tag : ''));
+    notify('✓ បានបិទភ្ជាប់ឧបករណ៍' + (c.tag ? '៖ -' + c.tag : ''), 'ok');
   },
   delany() {
-    if (state.sim) { flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន'); return; }
+    if (state.sim) { notify('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន', 'warn'); return; }
     if (state.sel != null) A.del();
     else if (state.selW >= 0) A.delw();
-    else flash('សូមជ្រើសរើសឧបករណ៍ ឬខ្សែភ្លើងដែលត្រូវលុប');
+    else notify('សូមជ្រើសរើសឧបករណ៍ ឬខ្សែភ្លើងដែលត្រូវលុប', 'warn');
   },
   rot() {
-    if (state.sim) { flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន'); return; }
+    if (state.sim) { notify('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន', 'warn'); return; }
     const e = state.els.find(a => a.id == state.sel);
-    if (!e) { flash('សូមជ្រើសរើសឧបករណ៍ដែលត្រូវបង្វិល'); return; }
-    if (e.locked) { flash('🔒 ឧបករណ៍នេះកំពុងជាប់សោរ'); return; }
+    if (!e) { notify('សូមជ្រើសរើសឧបករណ៍ដែលត្រូវបង្វិល', 'warn'); return; }
+    if (e.locked) { notify(`🔒 ឧបករណ៍ ${e.tag ? '-' + e.tag : ''} កំពុងជាប់សោរ — សូមដោះសោរជាមុនសិន`, 'warn'); return; }
     if (D[e.type]?.isText) {
       push();
       e.r = (e.r + 1) % 4;
@@ -1039,7 +1258,7 @@ const A = {
     e.r = (r0 + 1) % 4;
     const cand = planMove(mv, e, e.x, e.y, state.els, tp);
     e.r = r0;
-    if (!cand) { flash('មិនអាចបង្វិលនៅទីនេះ៖ ជើងនឹងជាន់ចំណុចខ្សែផ្សេង'); return; }
+    if (!cand) { notify('មិនអាចបង្វិលនៅទីនេះ៖ ជើងនឹងជាន់ចំណុចខ្សែផ្សេង', 'warn'); return; }
     push();
     e.r = (r0 + 1) % 4;
     state.wires = cand;
@@ -1049,11 +1268,12 @@ const A = {
   },
   lock() {
     const e = state.els.find(a => a.id == state.sel);
-    if (!e) { flash('សូមជ្រើសរើសឧបករណ៍ដែលត្រូវចាក់សោរ'); return; }
+    if (!e) { notify('សូមជ្រើសរើសឧបករណ៍ដែលត្រូវចាក់សោរ', 'warn'); return; }
     push();
     e.locked = !e.locked;
     vib(10);
-    flash(e.locked ? '🔒 បានចាក់សោរឧបករណ៍' : '🔓 បានដោះសោរឧបករណ៍');
+    const lbl = e.tag ? `-${e.tag}` : (D[e.type]?.nm || '');
+    notify(e.locked ? `🔒 បានចាក់សោរឧបករណ៍ ${lbl}` : `🔓 បានដោះសោរឧបករណ៍ ${lbl}`, e.locked ? 'warn' : 'ok');
     sheet(); draw();
   },
   grid() {
@@ -1069,7 +1289,7 @@ const A = {
     state.opt.snap = state.opt.snap === false ? true : false;
     saveSettings({ rebuild: () => {} });
     refreshShell();
-    flash('ចាប់ជើង (Snap): ' + (state.opt.snap ? 'ON' : 'OFF'));
+    notify('ចាប់ជើង (Snap): ' + (state.opt.snap ? 'ON' : 'OFF'));
   },
   hidetags() {
     state.opt.hideTags = !state.opt.hideTags;
@@ -1095,12 +1315,11 @@ const A = {
   front: () => reorder(true), back: () => reorder(false),
   wiremode() { if (state.sim) return; setWireMode(!state.wireMode); },
 
-  // លុបឧបករណ៍ ព្រមទាំងលុបខ្សែភ្លើងទាំងអស់ដែលតភ្ជាប់ជាមួយជើងឧបករណ៍នោះទៅជាមួយដែរ
   del() {
     if (state.selW >= 0 && state.sel == null) { A.delw(); return; }
     const e = state.els.find(a => a.id == state.sel);
     if (!e) return;
-    if (e.locked) { flash('🔒 សូមដោះសោរមុននឹងលុប'); return; }
+    if (e.locked) { notify(`🔒 ឧបករណ៍ ${e.tag ? '-' + e.tag : ''} កំពុងជាប់សោរ — សូមដោះសោរមុននឹងលុប`, 'warn'); return; }
     push();
     const ePts = tp(e);
     const tk = termKeys();
@@ -1112,7 +1331,6 @@ const A = {
         if ((w[0] == px && w[1] == py) || (w[2] == px && w[3] == py)) endWires.push([idx, w]);
       });
       if (!endWires.length) return;
-      // កុំលុបខ្សែដែលគ្រាន់តែរត់កាត់ត្រង់ពីលើ (Overlap មិនមែនភ្ជាប់ជើង)
       if (endWires.length === 2) {
         const [[, w1], [, w2]] = endWires;
         const straight = (w1[1] === w1[3] && w2[1] === w2[3]) || (w1[0] === w1[2] && w2[0] === w2[2]);
@@ -1143,12 +1361,39 @@ const A = {
     modal('★ សៀគ្វីឧទាហរណ៍ (SimuMCC)', html);
   },
   newp() { panel(); push(); state.els = []; state.wires = []; state.nid = 1; state.proj = 'គម្រោងថ្មី'; state.fileHandle = null; state.sel = null; state.selW = -1; state.tapWireStart = null; sheet(); draw(); refreshShell(); },
-  save() { state.savedAt = new Date(); LS.set('rly:' + state.proj, ser()); panel(); refreshShell(); flash('✓ បានរក្សាទុកក្នុង Browser'); },
+  save() { A.savefile(); },
   saveas() { panel(); modal('រក្សាទុកជាឈ្មោះថ្មី (.mcc)', `<div class="row"><input id="nm" style="flex:1" value="${esc(state.proj)}"><button class="b pri" data-a="doas">រក្សាទុក .mcc</button></div>`); },
   doas() { const n = Q('#nm').value.trim(); if (n) { state.proj = n; A.mclose(); saveMccToDisk(true); } },
-  ws() { panel(); const k = LS.keys(); modal('គម្រោងរក្សាទុកក្នុង Browser', k.length ? k.map(x => { const n = esc(x.slice(4)); return `<div class="row"><b>${n}</b><button class="b pri" data-o="${n}">បើក</button><button class="b del" data-x="${n}">លុប</button></div>`; }).join('') : 'គ្មានគម្រោងរក្សាទុកទេ'); },
+  ws() {
+    panel();
+    openWorkspaceUI({
+      saveCurrent(name) {
+        saveToWorkspace(name, ser());
+        refreshShell();
+        notify('✓ បានរក្សាទុកក្នុង Workspace៖ ' + name, 'ok');
+      },
+      createNew(name) {
+        push();
+        state.els = []; state.wires = []; state.nid = 1;
+        state.proj = name || 'គម្រោងថ្មី';
+        state.fileHandle = null; state.sel = null; state.selW = -1; state.tapWireStart = null;
+        saveToWorkspace(state.proj, ser());
+        sheet(); draw(); refreshShell();
+      },
+      importFile() { openMccFromDisk(); },
+      openProject(dataObj, name) {
+        load(dataObj);
+        state.proj = name || dataObj.name || 'គម្រោង MCC';
+        state.fileHandle = null;
+        refreshShell();
+        notify('✓ បានបើកគម្រោង៖ ' + state.proj, 'ok');
+      },
+      openExample(exKey) { loadExample(exKey); },
+      onChanged() { refreshShell(); }
+    });
+  },
   more() { modal('ផ្សេងៗ / ឯកសារ .mcc', `<div class="row"><button class="b pri" data-a="openfile">📂 បើក .mcc</button><button class="b pri" data-a="savefileas">💾 រក្សាទុកជា .mcc</button><button class="b" data-a="capture">📷 ថតរូប</button><button class="b" data-a="fullscr">⛶ ពេញអេក្រង់</button><button class="b" data-a="fit2">⊡ សមនឹងខ្លឹមសារ</button></div><div class="row"><button class="b del" data-a="newp">លុបសៀគ្វីទាំងអស់</button></div><textarea id="ta">${ser()}</textarea><div class="row"><button class="b pri" data-a="imp">នាំចូល JSON / MCC</button></div>`); },
-  imp() { try { load(decodeMcc(Q('#ta').value)); A.mclose(); } catch (_) { flash('ទិន្នន័យ JSON / MCC មិនត្រឹមត្រូវ'); } },
+  imp() { try { load(decodeMcc(Q('#ta').value)); A.mclose(); } catch (_) { notify('ទិន្នន័យ JSON / MCC មិនត្រឹមត្រូវ', 'warn'); } },
   about() {
     panel();
     const isEn = state.opt.lang === 'en';
@@ -1156,20 +1401,15 @@ const A = {
     const icoSt = 'width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0';
 
     const T = isEn ? {
-      title: 'About',
-      ver: 'Version 1.0.0',
+      title: 'About', ver: 'Version 2.0.0',
       desc: 'Build and simulate industrial electrical control panels and motor starter circuits according to IEC standards.',
       platforms: '📱 Android  •  🍎 iOS  •  💻 Windows / Web',
-      emailLbl: 'Contact Us (Email)',
-      phoneLbl: 'Contact Us (Phone / Telegram)',
-      reportLbl: 'Report a Problem',
-      reportSub: 'Send a bug report or feature request',
-      privacyLbl: 'Privacy Policy',
-      termsLbl: 'Terms of Use',
+      emailLbl: 'Contact Us (Email)', phoneLbl: 'Contact Us (Phone / Telegram)',
+      reportLbl: 'Report a Problem', reportSub: 'Send a bug report or feature request',
+      privacyLbl: 'Privacy Policy', termsLbl: 'Terms of Use',
       simWarnTitle: 'It is only a simulation',
       simWarnSub: 'This application is intended for educational, training, and circuit design purposes only.',
-      copy: '© 2026 SimuMCC • Developed by Kimsan',
-      back: '← Back',
+      copy: '© 2026 SimuMCC V2 • Developed by Kimsan', back: '← Back',
       privTitle: 'Privacy Policy',
       privBody: `<p><b>1. Local Data Storage:</b><br>All circuit projects (.mcc) and settings are stored locally on your device (Offline Local Storage). Your circuit designs are never uploaded to external servers.</p>
                  <p style="margin-top:8px"><b>2. Personal Information:</b><br>This application does not require account registration and does not collect personal user data.</p>
@@ -1177,26 +1417,18 @@ const A = {
       termTitle: 'Terms of Use',
       termBody: `<p><b>1. Purpose of Use:</b><br><b>SimuMCC</b> is designed as an educational and engineering tool for learning, teaching, and designing electrical control circuits.</p>
                  <p style="margin-top:8px"><b>2. Safety Disclaimer:</b><br>Simulation results do not replace real-world electrical safety inspections on site. All physical panel installations must strictly follow national electrical codes and safety regulations.</p>`,
-      repTitle: 'Report a Problem',
-      repSub2: 'Please describe the issue you encountered or suggest a new feature:',
-      repPh: 'Write details here...',
-      repSend: '✉ Send via Email',
-      repDefMsg: 'Report a problem in SimuMCC'
+      repTitle: 'Report a Problem', repSub2: 'Please describe the issue you encountered or suggest a new feature:',
+      repPh: 'Write details here...', repSend: '✉ Send via Email', repDefMsg: 'Report a problem in SimuMCC'
     } : {
-      title: 'អំពីកម្មវិធី',
-      ver: 'ជំនាន់ទី 1.0.0',
+      title: 'អំពីកម្មវិធី', ver: 'ជំនាន់ទី 2.0.0',
       desc: 'កម្មវិធីគូរប្លង់ និងក្លែងធ្វើសៀគ្វីបញ្ជាម៉ូទ័រឧស្សាហកម្ម តាមស្តង់ដារអន្តរជាតិ IEC ជាភាសាខ្មែរ។',
       platforms: '📱 Android  •  🍎 iOS  •  💻 Windows / Web',
-      emailLbl: 'ទំនាក់ទំនងតាមអ៊ីមែល',
-      phoneLbl: 'លេខទូរស័ព្ទទំនាក់ទំនង / Telegram',
-      reportLbl: 'រាយការណ៍បញ្ហា',
-      reportSub: 'ផ្ញើរបាយការណ៍កំហុស ឬសំណូមពរបន្ថែមមុខងារ',
-      privacyLbl: 'គោលការណ៍ឯកជនភាព',
-      termsLbl: 'លក្ខខណ្ឌប្រើប្រាស់',
+      emailLbl: 'ទំនាក់ទំនងតាមអ៊ីមែល', phoneLbl: 'លេខទូរស័ព្ទទំនាក់ទំនង / Telegram',
+      reportLbl: 'រាយការណ៍បញ្ហា', reportSub: 'ផ្ញើរបាយការណ៍កំហុស ឬសំណូមពរបន្ថែមមុខងារ',
+      privacyLbl: 'គោលការណ៍ឯកជនភាព', termsLbl: 'លក្ខខណ្ឌប្រើប្រាស់',
       simWarnTitle: 'សម្រាប់តែការក្លែងធ្វើសាកល្បងប៉ុណ្ណោះ',
       simWarnSub: 'កម្មវិធីនេះប្រើប្រាស់សម្រាប់ជាជំនួយក្នុងការសិក្សា និងរចនាប្លង់សៀគ្វីអគ្គិសនីប៉ុណ្ណោះ។',
-      copy: '© 2026 SimuMCC • អភិវឌ្ឍដោយ គឹមសាន (Kimsan)',
-      back: '← ត្រឡប់ក្រោយ',
+      copy: '© 2026 SimuMCC V2 • អភិវឌ្ឍដោយ គឹមសាន (Kimsan)', back: '← ត្រឡប់ក្រោយ',
       privTitle: 'គោលការណ៍ឯកជនភាព',
       privBody: `<p><b>១. ការរក្សាទុកទិន្នន័យ (Local Storage)៖</b><br>រាល់គម្រោងសៀគ្វី (.mcc) និងការកំណត់ទាំងអស់ត្រូវបានរក្សាទុកនៅលើឧបករណ៍របស់អ្នកផ្ទាល់ (Offline) ដោយគ្មានការបញ្ជូនទិន្នន័យសៀគ្វីរបស់អ្នកទៅកាន់ Server ខាងក្រៅឡើយ។</p>
                  <p style="margin-top:8px"><b>២. ព័ត៌មានផ្ទាល់ខ្លួន៖</b><br>កម្មវិធីមិនទាមទារការចុះឈ្មោះគណនី ឬប្រមូលទិន្នន័យផ្ទាល់ខ្លួនរបស់អ្នកប្រើប្រាស់ទេ។</p>
@@ -1204,11 +1436,8 @@ const A = {
       termTitle: 'លក្ខខណ្ឌប្រើប្រាស់',
       termBody: `<p><b>១. គោលបំណងប្រើប្រាស់៖</b><br>កម្មវិធី <b>SimuMCC</b> ត្រូវបានបង្កើតឡើងសម្រាប់ជាជំនួយក្នុងការសិក្សា ការបង្រៀន និងការគូរប្លង់សៀគ្វីបញ្ជាអគ្គិសនី។</p>
                  <p style="margin-top:8px"><b>២. ការទទួលខុសត្រូវសុវត្ថិភាព៖</b><br>លទ្ធផលនៃការក្លែងធ្វើ (Simulation) មិនអាចជំនួសការត្រួតពិនិត្យសុវត្ថិភាពអគ្គិសនីជាក់ស្តែងនៅការដ្ឋានបានទេ។ រាល់ការតម្លើងទូភ្លើងពិតប្រាកដ ត្រូវអនុវត្តតាមបទដ្ឋានបច្ចេកទេស និងសុវត្ថិភាពអគ្គិសនីយ៉ាងតឹងរ៉ឹង។</p>`,
-      repTitle: 'រាយការណ៍បញ្ហា',
-      repSub2: 'សូមពិពណ៌នាអំពីបញ្ហាដែលអ្នកបានជួបប្រទះ ឬមុខងារដែលចង់ស្នើបន្ថែម៖',
-      repPh: 'សរសេរព័ត៌មានលម្អិតនៅទីនេះ...',
-      repSend: '✉ ផ្ញើទៅកាន់អ៊ីមែល',
-      repDefMsg: 'រាយការណ៍បញ្ហាក្នុងកម្មវិធី SimuMCC'
+      repTitle: 'រាយការណ៍បញ្ហា', repSub2: 'សូមពិពណ៌នាអំពីបញ្ហាដែលអ្នកបានជួបប្រទះ ឬមុខងារដែលចង់ស្នើបន្ថែម៖',
+      repPh: 'សរសេរព័ត៌មានលម្អិតនៅទីនេះ...', repSend: '✉ ផ្ញើទៅកាន់អ៊ីមែល', repDefMsg: 'រាយការណ៍បញ្ហាក្នុងកម្មវិធី SimuMCC'
     };
 
     const showMainAbout = () => {
@@ -1218,7 +1447,7 @@ const A = {
           <div style="width:54px;height:54px;margin:0 auto 10px;border-radius:14px;background:linear-gradient(135deg,#0284c7,#0d9488);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(2,132,199,.35)">
             <svg viewBox="0 0 24 24" style="width:30px;height:30px;stroke:#fff;fill:none;stroke-width:2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
           </div>
-          <div style="font-size:19px;font-weight:700;color:var(--ink)">SimuMCC</div>
+          <div style="font-size:19px;font-weight:700;color:var(--ink)">SimuMCC V2</div>
           <div style="font-size:12px;color:var(--muted);margin-top:2px">${T.ver}</div>
           <div style="font-size:13px;color:var(--ink);margin-top:8px;line-height:1.6">${T.desc}</div>
           <div style="margin-top:8px;font-size:11px;color:var(--muted)">${T.platforms}</div>
@@ -1311,8 +1540,9 @@ const A = {
               () => {
                 Q('#ab-back3').onclick = showMainAbout;
                 Q('#rep-send').onclick = () => {
-                  const msg = encodeURIComponent(Q('#rep-txt').value.trim() || T.repDefMsg);
-                  window.location.href = `mailto:kimsan710.c506x@hotmail.com?subject=SimuMCC%20-%20Report%20a%20Problem&body=${msg}`;
+                  const msg = Q('#rep-txt').value.trim() || T.repDefMsg;
+                  window.open(`mailto:kimsan710.c506x@hotmail.com?subject=SimuMCC%20Bug%20Report&body=${encodeURIComponent(msg)}`);
+                  A.mclose();
                 };
               }
             );
@@ -1323,12 +1553,29 @@ const A = {
 
     showMainAbout();
   },
-  set() { panel(); modal('ការកំណត់', settingsUI(), bindSettings); }
+  set() { panel(); modal('ការកំណត់', settingsUI(), bindSettings); },
+  pagesize() {
+    if (!requirePro('ស៊ុមក្រដាសប្លង់ ISO 5457 (A4 - A0)', openLicenseDialog)) return;
+    panel();
+    const isEn = state.opt?.lang === 'en';
+    modal(isEn ? 'Page / Sheet Size (ISO 5457)' : 'ទំហំក្រដាសប្លង់ (Sheet ISO 5457)', sheetSettingsUI(), () => {
+      bindSheetSettings(shouldFit => {
+        window.__simuSheet = ensureSheet();
+        if (shouldFit) fitScreen();
+        else draw();
+        refreshShell();
+      });
+    });
+  }
 };
 
 function zoomAt(cx, cy, f) {
-  const svg = Q('#cv'), r = svg.getBoundingClientRect(), k = Math.min(5.0, Math.max(0.1, state.v.k * f));
-  const wx = state.v.x + (cx - r.left) / state.v.k, wy = state.v.y + (cy - r.top) / state.v.k;
+  const svg = Q('#cv'), r = svg.getBoundingClientRect();
+  const curK = (Number.isFinite(state.v.k) && state.v.k > 0) ? state.v.k : 0.8;
+  const curX = Number.isFinite(state.v.x) ? state.v.x : -40;
+  const curY = Number.isFinite(state.v.y) ? state.v.y : -40;
+  const k = Math.min(5.0, Math.max(0.1, curK * f));
+  const wx = curX + (cx - r.left) / curK, wy = curY + (cy - r.top) / curK;
   state.v.k = k; state.v.x = wx - (cx - r.left) / k; state.v.y = wy - (cy - r.top) / k;
   refreshShell();
 }
@@ -1336,10 +1583,17 @@ function zoomC(f) { const r = Q('#cv').getBoundingClientRect(); zoomAt(r.left + 
 
 window.addEventListener('DOMContentLoaded', () => {
   const svg = Q('#cv');
-  const pos = ev => { const r = svg.getBoundingClientRect(); return [state.v.x + (ev.clientX - r.left) / state.v.k, state.v.y + (ev.clientY - r.top) / state.v.k]; };
+  const getK = () => (Number.isFinite(state.v.k) && state.v.k > 0) ? state.v.k : 0.8;
+  const pos = ev => {
+    const r = svg.getBoundingClientRect();
+    const k = getK();
+    const vx = Number.isFinite(state.v.x) ? state.v.x : -40;
+    const vy = Number.isFinite(state.v.y) ? state.v.y : -40;
+    return [vx + (ev.clientX - r.left) / k, vy + (ev.clientY - r.top) / k];
+  };
   const snapAt = (px, py) => {
     if (state.opt.snap === false) return null;
-    const R = Math.min(34, Math.max(16, 24 / state.v.k));
+    const R = Math.min(34, Math.max(16, 24 / getK()));
     let best = null, bd = R;
     state.els.forEach(e => tp(e).forEach(([a, b]) => { const d = Math.hypot(px - a * G, py - b * G); if (d < bd) { bd = d; best = [a, b]; } }));
     state.wires.forEach(([x1, y1, x2, y2]) => [[x1, y1], [x2, y2]].forEach(([a, b]) => { const d = Math.hypot(px - a * G, py - b * G); if (d < bd) { bd = d; best = [a, b]; } }));
@@ -1347,11 +1601,10 @@ window.addEventListener('DOMContentLoaded', () => {
   };
   const snap = (px, py) => snapAt(px, py) || [Math.round(px / G), Math.round(py / G)];
 
-  const R0 = () => Math.min(26, Math.max(14, 20 / state.v.k));
+  const R0 = () => Math.min(26, Math.max(14, 20 / getK()));
   const termHit = (px, py) => { let best = null, bd = R0(); [...state.els].reverse().forEach(e => tp(e).forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = { p, e }; } })); return best; };
   const nodeAt = (px, py) => { let best = null, bd = R0(); state.wires.forEach(w => [[w[0], w[1]], [w[2], w[3]]].forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = p; } })); return best; };
 
-  // ពិនិត្យថាជើង p ពិតជាមានខ្សែភ្ជាប់ពិតប្រាកដ (រួមទាំងខ្សែ 1 សរសៃ ឬតភ្ជាប់បន្ត Loop-through 2 សរសៃ លើកលែងតែខ្សែរត់កាត់ត្រង់ពីលើ)
   const isConn = p => {
     const endWires = state.wires.filter(w => (w[0] == p[0] && w[1] == p[1]) || (w[2] == p[0] && w[3] == p[1]));
     if (!endWires.length) return false;
@@ -1388,11 +1641,12 @@ window.addEventListener('DOMContentLoaded', () => {
   const allTerms = () => state.els.flatMap(tp);
 
   const pointAt = (px, py) => {
-    let best = null, bd = Math.min(38, Math.max(18, 28 / state.v.k));
+    const k = getK();
+    let best = null, bd = Math.min(38, Math.max(18, 28 / k));
     state.els.forEach(e => tp(e).forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = p; } }));
     state.wires.forEach(w => [[w[0], w[1]], [w[2], w[3]]].forEach(p => { const d = Math.hypot(px - p[0] * G, py - p[1] * G); if (d < bd) { bd = d; best = p; } }));
     if (best) return best;
-    const wi = state.wires.findIndex(w => dseg(px, py, w) < 14 / state.v.k + 5);
+    const wi = state.wires.findIndex(w => dseg(px, py, w) < 14 / k + 5);
     if (wi >= 0) {
       const gx = Math.round(px / G), gy = Math.round(py / G), w = state.wires[wi];
       if ((w[1] == w[3] && gy == w[1] && gx > Math.min(w[0], w[2]) && gx < Math.max(w[0], w[2])) || (w[0] == w[2] && gx == w[0] && gy > Math.min(w[1], w[3]) && gy < Math.max(w[1], w[3]))) return [gx, gy];
@@ -1402,7 +1656,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const wmPoint = (p, isEnd) => {
     const last = state.wp[state.wp.length - 1];
     if (p[0] == last[0] && p[1] == last[1]) { state.wp.length > 1 ? state.wp.pop() : (state.wp = null); wmHint(); return; }
-    if (isEnd) { push(); addPolyline([...state.wp, p]); state.wp = null; vib(8); wmHint(); }
+    if (isEnd) { push(); addPolyline([...state.wp, p], state.smartOrtho !== false); state.wp = null; vib(8); wmHint(); }
     else { state.wp.push(p); wmHint(); }
   };
   const wmMove = (ev, px, py) => {
@@ -1423,7 +1677,6 @@ window.addEventListener('DOMContentLoaded', () => {
     } else wmPoint(up, !!hit);
   };
 
-  // ភ្ជាប់ប៊ូតុង Properties នៅជ្រុងលើខាងស្តាំ (Toggle, Pin, Collapse)
   const propToggleBtn = Q('#prop-toggle');
   const propPinBtn = Q('#prop-pin');
   const propCloseBtn = Q('#prop-close');
@@ -1453,7 +1706,6 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
 
-  // អនុញ្ញាតឱ្យបង្វិលកង់ Mouse លើរបារឧបករណ៍ (#tb) និងរបារព័ត៌មាន (#statusbar) ពេលប្រើកុំព្យូទ័រទម្រង់បញ្ឈរ
   ['#tb', '#statusbar'].forEach(sel => {
     const bar = Q(sel);
     if (!bar) return;
@@ -1477,7 +1729,7 @@ window.addEventListener('DOMContentLoaded', () => {
         state.fileHandle = null;
         readMccText(text, file.name);
       } catch (_) {
-        flash('មិនអាចបើកឯកសារ .mcc នេះបានទេ');
+        notify('មិនអាចបើកឯកសារ .mcc នេះបានទេ', 'warn');
       }
     };
   }
@@ -1492,7 +1744,7 @@ window.addEventListener('DOMContentLoaded', () => {
       state.fileHandle = null;
       readMccText(text, file.name);
     } catch (_) {
-      flash('ឯកសារមិនត្រឹមត្រូវ (ត្រូវជាប្រភេទ .mcc)');
+      notify('ឯកសារមិនត្រឹមត្រូវ (ត្រូវជាប្រភេទ .mcc)', 'warn');
     }
   });
 
@@ -1563,9 +1815,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
     if (state.wireMode) { state.mode = { k: 'wm', x: ev.clientX, y: ev.clientY, ox: state.v.x, oy: state.v.y, down: pointAt(px, py), panning: false }; return; }
     const th = termHit(px, py), nd = !th && nodeAt(px, py);
-    const hw = state.wires.findIndex(w => dseg(px, py, w) < 9 / state.v.k + 3);
+    const hw = state.wires.findIndex(w => dseg(px, py, w) < 9 / getK() + 3);
 
-    // របៀបភ្ជាប់ខ្សែដោយស្វ័យប្រវត្តិលើទូរស័ព្ទដៃ (ចុចជើងទី ១ -> ចុចជើងទី ២)
     if (isPhoneDevice()) {
       const targetPt = th ? th.p : (nd || pointAt(px, py));
       if (state.tapWireStart) {
@@ -1592,16 +1843,17 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    // ផ្តល់អាទិភាពចាប់ឧបករណ៍ (!e) មុនខ្សែ ពេលឧបករណ៍ដាក់ជាន់ពីលើខ្សែ
     if (!th && !e && hw >= 0 && state.selW >= 0 && chainOf(state.wires, termKeys(), state.selW).includes(hw)) { state.sel = null; state.mode = segMode(hw, px, py); }
     else if (th && isConn(th.p)) {
       state.sel = th.e.id; state.selW = -1;
+      if (th.e.locked) notify(`🔒 ឧបករណ៍ ${th.e.tag ? '-' + th.e.tag : ''} កំពុងជាប់សោរ — សូមចុច "ដោះសោ" ជាមុនសិន`, 'warn');
       state.mode = th.e.locked ? pan() : { k: 'drag', e: th.e, dx: px - th.e.x * G, dy: py - th.e.y * G, pushed: 0 };
     }
     else if (th) { state.selW = -1; state.mode = { k: 'wire', a: th.p, c: th.p, e: th.e }; }
     else if (nd && !e) state.mode = { k: 'wire', a: nd, c: nd };
     else if (e) {
       state.sel = e.id; state.selW = -1;
+      if (e.locked) notify(`🔒 ឧបករណ៍ ${e.tag ? '-' + e.tag : ''} កំពុងជាប់សោរ — សូមចុច "ដោះសោ" ជាមុនសិន`, 'warn');
       state.mode = e.locked ? pan() : { k: 'drag', e, dx: px - e.x * G, dy: py - e.y * G, pushed: 0 };
     }
     else { state.selW = hw; state.sel = null; state.mode = hw >= 0 ? segMode(hw, px, py) : pan(); }
@@ -1661,7 +1913,6 @@ window.addEventListener('DOMContentLoaded', () => {
     draw();
   };
 
-  // បណ្ណាល័យឧបករណ៍ (#grid) ជាមួយ Tooltip ការពារដាច់គែម និង Drag & Drop
   const gridEl = Q('#grid');
   let libTip = Q('#lib-tip');
   if (!libTip) {
@@ -1742,14 +1993,29 @@ window.addEventListener('DOMContentLoaded', () => {
       const inner = libR === 1
         ? `<g transform="rotate(90)">${d.d(e, st0)}</g>`
         : d.d(e, st0);
-      return `<button class="tile" data-add="${t}" data-k="${d.k}" data-nm="${esc(d.nm)}"><svg viewBox="${vb}">${inner}</svg></button>`;
+      return `<button class="tile" data-add="${t}" data-k="${d.k}" data-nm="${esc(d.nm)}"><svg viewBox="${vb}" preserveAspectRatio="xMidYMid meet"><g class="lib-sym">${inner}</g></svg></button>`;
     }).join('');
+
+    const wasHidden = Q('#lib')?.hidden;
+    if (wasHidden) Q('#lib').hidden = false;
+    gridEl.querySelectorAll('.tile svg').forEach(svgEl => {
+      const g = svgEl.querySelector('.lib-sym');
+      if (!g) return;
+      try {
+        const box = g.getBBox();
+        if (box.width > 0 && box.height > 0) {
+          const pad = Math.max(box.width, box.height) * 0.14 + 4;
+          svgEl.setAttribute('viewBox', `${box.x - pad} ${box.y - pad} ${box.width + pad * 2} ${box.height + pad * 2}`);
+        }
+      } catch (_) {}
+    });
+    if (wasHidden) Q('#lib').hidden = true;
+
     filterLib();
   };
   Q('#cat').onchange = filterLib;
   if (Q('#q')) Q('#q').oninput = filterLib;
 
-  // Drag & Drop ប្រើបានលើកុំព្យូទ័រ និងថេប្លេត — បិទតែលើទូរស័ព្ទដៃប៉ុណ្ណោះ
   let libDrag = null;
   const clearLibDrag = () => { if (libDrag?.ghost) libDrag.ghost.remove(); libDrag = null; };
 
@@ -1796,11 +2062,14 @@ window.addEventListener('DOMContentLoaded', () => {
 
   loadSettings({ rebuild: buildLib });
   applySettings();
+  setupLibCanvasDock();
+  const initLic = getLicenseStatus();
+  window.__simuPro = initLic.isPro;
   initShell(A, { refreshSheet: sheet, rebuildLib: buildLib });
+  checkAdminKeyGen(modal);
 
-  // បញ្ជីមុខងារដែលអនុញ្ញាតឱ្យប្រើបានពេលកំពុងដំណើរការ Simulation (ដំណើរការ/ឈប់ និង នាំចេញ)
   const SIM_ALLOWED_ACTIONS = new Set([
-    'run', 'savefile', 'savefileas', 'capture', 'saveas', 'doas',
+    'run', 'savefile', 'savefileas', 'capture', 'exportpdf', 'exportpng', 'exportjpg', 'saveas', 'doas',
     'zin', 'zout', 'fit', 'fit2', 'fullscr', 'mclose', 'close'
   ]);
 
@@ -1823,10 +2092,9 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!t) return;
     const d = t.dataset;
 
-    // ពេលកំពុង Simulation បិទមិនឱ្យមុខងារផ្សេងដើរឡើយ លើកលែងតែ ដំណើរការ/ឈប់ និង នាំចេញ
     if (state.sim) {
       if (!d.a || !SIM_ALLOWED_ACTIONS.has(d.a)) {
-        flash('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន');
+        notify('⚠ កំពុងដំណើរការ Simulation — សូមចុចប៊ូតុង ឈប់ (Stop) ជាមុនសិន', 'warn');
         return;
       }
     }
@@ -1848,7 +2116,9 @@ window.addEventListener('DOMContentLoaded', () => {
   state.tapWireStart = null;
   state.hist = [];
   state.fut = [];
-  fitScreen();
-  tbar();
-  stat();
+  requestAnimationFrame(() => {
+    fitScreen();
+    tbar();
+    stat();
+  });
 });

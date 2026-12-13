@@ -32,8 +32,9 @@ export const state = {
   ang: 0,                 // មុំវិលរបស់ម៉ូទ័រ (0 - 360 ដឺក្រេ)
   hist: [],               // ប្រវត្តិសម្រាប់ Undo
   fut: [],                // ប្រវត្តិសម្រាប់ Redo
-  v: { x: -20, y: -20, k: 1 }, // ទីតាំងផ្ទៃមើល (Pan X, Y) និងកម្រិតពង្រីក (Zoom k)
+  v: { x: -20, y: -20, k: 0.35 }, // ទីតាំងផ្ទៃមើល (Pan X, Y) និងកម្រិតពង្រីក (Zoom k) k:0.35=35%
   opt: { grid: 'lines', pins: true, vibrate: true, zoom: true, listLib: false, dark: null, lang: 'km' }, // ការកំណត់
+  sheet: { enabled: false, size: 'A4', orient: 'landscape', customW: 350, customH: 250, titleBlock: true, title: 'សៀគ្វីបញ្ជាម៉ូទ័រ 3 ហ្វាស', docNo: '1', date: new Date().toISOString().slice(0, 10), author: 'SimuMCC', rev: '1', sheetNo: '1/1' },
   proj: '១. សៀគ្វីបញ្ជាម៉ូទ័រ DOL', // ឈ្មោះគម្រោងបច្ចុប្បន្ន
   fileHandle: null,       // FileSystemFileHandle សម្រាប់រក្សាទុកឯកសារ .mcc លើកុំព្យូទ័រ
   mode: null,             // របៀបអូសបច្ចុប្បន្ន ('pan', 'drag', 'wire')
